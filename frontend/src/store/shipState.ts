@@ -51,3 +51,21 @@ export const cometState = {
   activity: 0,
   mounted: false,
 };
+
+/** Ring time trial, advanced by the TimeTrial component every frame. */
+export const trialState = {
+  running: false,
+  /** Index of the next ring to fly through (0 = the start/finish gate). */
+  next: 0,
+  /** Seconds since the start gate. */
+  elapsed: 0,
+  /** Lap time of the last finish, shown briefly. */
+  lastTime: null as number | null,
+};
+
+/** Photo-mode camera, orbiting the ship. Drags and wheel/pinch write here. */
+export const photoCam = {
+  yaw: 0,
+  pitch: 0.25,
+  distance: 9,
+};

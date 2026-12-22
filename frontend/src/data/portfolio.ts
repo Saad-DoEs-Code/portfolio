@@ -641,9 +641,12 @@ export const controlsHelp = {
     ['Click a world', 'Autopilot there'],
     ['W / S', 'Thrust / brake'],
     ['A / D', 'Yaw'],
+    ['↑ / ↓', 'Climb / dive'],
     ['Mouse drag', 'Look around'],
     ['Shift', 'Boost · hold on a world to warp'],
     ['Space', 'Fire'],
+    ['L', "Ship's log: badges, paints"],
+    ['P', 'Photo mode'],
     ['Esc', 'Cancel autopilot / close'],
   ],
   touch: [
@@ -651,5 +654,6 @@ export const controlsHelp = {
     ['Left stick', 'Up to fly, sideways to turn, push fully up to boost'],
     ['Second finger', 'Drag anywhere to look around'],
     ['Fire / Warp', 'Hold; warp appears when a world is ahead'],
+    ['LOG / camera', "Ship's log · photo mode"],
   ],
 };

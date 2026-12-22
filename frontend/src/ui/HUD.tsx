@@ -5,6 +5,17 @@ import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
 import { TouchControls } from './TouchControls';
 import { audio } from '@/audio/AudioEngine';
 import { useInstruments, MiniMap, Compass, Readouts, WarpIndicator } from './Instruments';
+import { PhotoBar } from './PhotoBar';
+import { trialState } from '@/store/shipState';
+import { formatTime } from '@/scene/TimeTrial';
+import { BADGES } from '@/store/progress';
+
+const CameraIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
+  </svg>
+);
+const RING_COUNT = 9;
 
 const SoundOn = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -30,8 +41,12 @@ export function HUD() {
   const isTouch = useAppStore((s) => s.isTouch);
   const showHelp = useAppStore((s) => s.showHelp);
   const toast = useAppStore((s) => s.toast);
+  const showLog = useAppStore((s) => s.showLog);
+  const photoMode = useAppStore((s) => s.photoMode);
+  const badgeCount = useAppStore((s) => BADGES.filter((b) => b.earned(s)).length);
+  const trialBest = useAppStore((s) => s.trialBest);
   const visible = useVisibleWorlds();
-  const { setTarget, setHovered, toggleMuted, setQuality, setShowHelp } = useAppStore();
+  const { setTarget, setHovered, toggleMuted, setQuality, setShowHelp, setShowLog, setPhotoMode } = useAppStore();
   const [toastVisible, setToastVisible] = useState(false);
 
   useEffect(() => {
@@ -43,6 +58,16 @@ export function HUD() {
 
   if (phase === 'loading' || phase === 'ready') return null;
 
+  const toastEl = toast && toastVisible && <div className="toast" key={toast.at}>{toast.text}</div>;
+  if (photoMode) {
+    return (
+      <div className="hud photo">
+        <PhotoBar />
+        {toastEl}
+      </div>
+    );
+  }
+
   const targetWorld = worlds.find((w) => w.id === target);
   const dockedWorld = worlds.find((w) => w.id === docked);
   const status = snap.warping
@@ -53,7 +78,9 @@ export function HUD() {
         : `docked · ${dockedWorld.name}`
       : targetWorld
         ? `autopilot · ${targetWorld.name}`
-        : isTouch
+        : trialState.running
+          ? `ring trial · ring ${trialState.next === 0 ? RING_COUNT : trialState.next}/${RING_COUNT}`
+          : isTouch
           ? 'manual · stick to fly, tap a world'
           : 'manual · H for controls';
 
@@ -67,7 +94,7 @@ export function HUD() {
   };
 
   return (
-    <div className="hud">
+    <div className={`hud${showLog ? ' log-open' : ''}`}>
       <div className="hud-top">
         <div className="brand">
           <span className="name">{profile.name}</span>
@@ -78,6 +105,15 @@ export function HUD() {
           <WarpIndicator snap={snap} isTouch={isTouch} />
         </div>
         <div className="hud-actions">
+          <button className="btn icon log-btn" title={`Ship's log (L) · ${badgeCount}/${BADGES.length} badges`} onClick={() => setShowLog(!showLog)} aria-label="Ship's log">
+            LOG
+            <span className="log-count">{badgeCount}</span>
+          </button>
+          {phase === 'flying' && !trialState.running && (
+            <button className="btn icon" title="Photo mode (P)" onClick={() => setPhotoMode(true)} aria-label="Photo mode">
+              <CameraIcon />
+            </button>
+          )}
           <button className="btn icon" title="Render quality" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')} aria-label="Toggle quality">
             {quality === 'high' ? 'HQ' : 'LQ'}
           </button>
@@ -90,6 +126,25 @@ export function HUD() {
         </div>
       </div>
 
+      {trialState.running && (
+        <div className="trial-timer" aria-live="off">
+          <b>{formatTime(trialState.elapsed)}</b>
+          <span>
+            ring {trialState.next === 0 ? RING_COUNT : trialState.next}/{RING_COUNT}
+            {trialBest !== null && ` · best ${formatTime(trialBest)}`}
+          </span>
+          <button
+            className="trial-quit"
+            onClick={() => {
+              trialState.running = false;
+              trialState.next = 0;
+              useAppStore.getState().notify('Ring trial cancelled');
+            }}
+          >
+            {isTouch ? 'Quit' : 'Quit · Esc'}
+          </button>
+        </div>
+      )}
       {showHelp && (
         <div className="help">
           <h3>Controls</h3>
@@ -130,9 +185,9 @@ export function HUD() {
       </div>
 
       <div className="status-line">{status}</div>
-      {toast && toastVisible && <div className="toast" key={toast.at}>{toast.text}</div>}
+      {toastEl}
 
-      {isTouch && phase !== 'docked' && <TouchControls canWarp={!!snap.aimedWorld && !snap.warping} />}
+      {isTouch && phase !== 'docked' && !showLog && <TouchControls canWarp={!!snap.aimedWorld && !snap.warping} />}
     </div>
   );
 }

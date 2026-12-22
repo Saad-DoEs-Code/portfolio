@@ -4,12 +4,15 @@ import { LaunchScreen } from '@/ui/LaunchScreen';
 import { HUD } from '@/ui/HUD';
 import { SectionPanel } from '@/ui/SectionPanel';
 import { GamePlayer } from '@/ui/GamePlayer';
+import { ShipLogLayer } from '@/ui/ShipLog';
 import { ClassicView, canUseWebGL } from '@/ui/ClassicView';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { useHistorySync } from '@/hooks/useHistorySync';
 import { useAudioSync } from '@/audio/useAudioSync';
 import { useContent } from '@/store/useContent';
 import { useLayoutModeSync } from '@/store/useLayoutMode';
+import { useAppStore } from '@/store/useAppStore';
+import { watchBadges } from '@/store/progress';
 
 /** If the 3D view fails to start (lost or refused GPU context), fall back instead of a blank page. */
 class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -43,6 +46,11 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
   useKeyboard();
   useAudioSync();
   useHistorySync();
+  useEffect(() => watchBadges(), []);
+  const photoMode = useAppStore((s) => s.photoMode);
+  useEffect(() => {
+    document.body.dataset.photo = photoMode ? 'on' : 'off';
+  }, [photoMode]);
   return (
     <>
       <SceneBoundary onFail={onFail}>
@@ -50,6 +58,7 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
       </SceneBoundary>
       <HUD />
       <SectionPanel />
+      <ShipLogLayer />
       <GamePlayer />
       <LaunchScreen />
     </>

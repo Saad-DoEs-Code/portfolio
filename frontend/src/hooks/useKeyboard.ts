@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { input } from '@/store/shipState';
+import { input, trialState } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 
 const held = new Set<string>();
@@ -23,15 +23,31 @@ export function useKeyboard() {
       if (isTyping(e)) return;
       const s = useAppStore.getState();
       if (e.code === 'Escape') {
-        if (s.activeGame) s.setActiveGame(null);
+        if (s.photoMode) s.setPhotoMode(false);
+        else if (s.showLog) s.setShowLog(false);
+        else if (s.activeGame) s.setActiveGame(null);
         else if (s.activeEmbed) s.setActiveEmbed(null);
         else if (s.showHelp) s.setShowHelp(false);
         else if (s.phase === 'docked' || s.phase === 'orbiting') s.undock();
         else if (s.target) s.setTarget(null);
+        else if (trialState.running) {
+          trialState.running = false;
+          trialState.next = 0;
+          s.notify('Ring trial cancelled');
+        }
         return;
       }
       if (e.code === 'KeyH') {
         s.setShowHelp(!s.showHelp);
+        return;
+      }
+      if (e.code === 'KeyL' && s.phase !== 'loading' && s.phase !== 'ready' && !s.photoMode) {
+        s.setShowLog(!s.showLog);
+        return;
+      }
+      if (e.code === 'KeyP') {
+        if (s.photoMode) s.setPhotoMode(false);
+        else if (s.phase === 'flying' && !trialState.running && !s.activeGame && !s.activeEmbed) s.setPhotoMode(true);
         return;
       }
       if (e.code === 'KeyM') {

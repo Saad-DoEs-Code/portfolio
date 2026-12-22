@@ -5,7 +5,9 @@ import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
 import { WarpStreaks } from './WarpStreaks';
 import { Comet } from './Comet';
-import { input, shipState, worldPositions, cometState } from '@/store/shipState';
+import { input, shipState, worldPositions, cometState, photoCam } from '@/store/shipState';
+import { TimeTrial } from './TimeTrial';
+import { PhotoCapture } from './PhotoCapture';
 import { Nebula } from './Nebula';
 import { Starfield } from './Starfield';
 import { Sun } from './Sun';
@@ -51,6 +53,14 @@ export function Scene() {
   // Look drags, tracked per pointer so two fingers (joystick thumb + look finger, or two look
   // fingers) never mix their positions. Only pointers that start on the 3D view count.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<number | null>(null);
+  const zoom = (factor: number) => {
+    photoCam.distance = THREE.MathUtils.clamp(photoCam.distance * factor, 3.5, 45);
+  };
+  const pinchSpan = () => {
+    const [a, b] = [...pointers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -59,6 +69,16 @@ export function Scene() {
   const onPointerMove = (e: React.PointerEvent) => {
     const last = pointers.current.get(e.pointerId);
     if (!last) return;
+    // Photo mode: two fingers pinch to zoom instead of looking.
+    if (useAppStore.getState().photoMode && pointers.current.size === 2) {
+      last.x = e.clientX;
+      last.y = e.clientY;
+      const span = pinchSpan();
+      if (pinch.current) zoom(pinch.current / Math.max(1, span));
+      pinch.current = span;
+      return;
+    }
+    pinch.current = null;
     const dx = e.clientX - last.x;
     const dy = e.clientY - last.y;
     last.x = e.clientX;
@@ -69,6 +89,10 @@ export function Scene() {
   };
   const endDrag = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
+    pinch.current = null;
+  };
+  const onWheel = (e: React.WheelEvent) => {
+    if (useAppStore.getState().photoMode) zoom(Math.exp(e.deltaY * 0.0012));
   };
 
   return (
@@ -79,6 +103,7 @@ export function Scene() {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onPointerLeave={endDrag}
+      onWheel={onWheel}
     >
       <Canvas
         dpr={forcedDpr ?? (quality === 'high' ? [1, 1.5] : 1)}
@@ -121,6 +146,8 @@ export function Scene() {
           )}
           {on('asteroids') && <Asteroids />}
           {on('comet') && <Comet />}
+          <TimeTrial />
+          <PhotoCapture />
           {on('ship') && <Ship />}
           {on('ship') && <WarpStreaks />}
           <CameraRig />

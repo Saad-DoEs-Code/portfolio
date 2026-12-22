@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { worlds, SUN, comet, type World } from '@/data/portfolio';
 import { useAppStore } from '@/store/useAppStore';
-import { shipState, input, worldPositions, cometState } from '@/store/shipState';
+import { shipState, input, worldPositions, cometState, trialState } from '@/store/shipState';
+import { paintById } from '@/store/progress';
 import { useContent } from '@/store/useContent';
 import { audio } from '@/audio/AudioEngine';
 import { motion } from '@/store/layoutState';
@@ -105,6 +106,7 @@ export function Ship() {
   const warpStart = useRef(new THREE.Vector3());
   const nearWorlds = useRef(new Set<string>());
   const tex = useMemo(() => glowTexture(), []);
+  const paint = paintById(useAppStore((st) => st.paint));
 
   /** Resolve the ship against the sun, every world and the asteroid belts. */
   const collide = (pos: THREE.Vector3, vel: THREE.Vector3, t: number, ignoreId: string | null, withAsteroids = true) => {
@@ -232,6 +234,21 @@ export function Ship() {
     prevPhase.current = s.phase;
 
     const active = s.phase === 'flying' || s.phase === 'orbiting' || s.phase === 'docked';
+
+    // Photo mode: the ship holds still for its portrait; drags move the camera instead.
+    if (s.photoMode) {
+      vel.set(0, 0, 0);
+      shipState.speed = 0;
+      shipState.boosting = false;
+      shipState.warpCharge = 0;
+      audio.setWarpCharge(0);
+      audio.setThrottle(0.12, false);
+      if (group.current) {
+        group.current.position.copy(pos);
+        group.current.quaternion.copy(q);
+      }
+      return;
+    }
     const manualInput = input.forward !== 0 || input.yaw !== 0 || input.pitch !== 0;
 
     if (!active) {
@@ -433,7 +450,7 @@ export function Ship() {
       updateWarp(pos, fwd, null, dt);
 
       // Orbital capture: get close to a world while flying toward it and it pulls you into orbit.
-      if (t > immuneUntil.current && !shipState.warping) {
+      if (t > immuneUntil.current && !shipState.warping && !trialState.running) {
         for (const w of worlds) {
           const wp = worldPositions.get(w.id);
           if (!wp) continue;
@@ -501,7 +518,7 @@ export function Ship() {
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.75]}>
           <cylinderGeometry args={[0.34, 0.26, 1.1, 10]} />
-          <meshStandardMaterial color="#8e86c7" metalness={0.8} roughness={0.35} />
+          <meshStandardMaterial color={paint.hull} metalness={0.8} roughness={0.35} />
         </mesh>
         {/* cockpit */}
         <mesh position={[0, 0.2, -0.25]} scale={[0.55, 0.38, 0.9]}>
@@ -513,7 +530,7 @@ export function Ship() {
           <group key={sgn}>
             <mesh position={[sgn * 0.78, -0.04, 0.35]} rotation={[0, 0, sgn * -0.12]}>
               <boxGeometry args={[1.25, 0.06, 0.75]} />
-              <meshStandardMaterial color="#6f5fd6" metalness={0.7} roughness={0.35} />
+              <meshStandardMaterial color={paint.wing} metalness={0.7} roughness={0.35} />
             </mesh>
             <mesh position={[sgn * 1.38, 0.02, 0.35]}>
               <boxGeometry args={[0.08, 0.28, 0.6]} />
@@ -528,7 +545,7 @@ export function Ship() {
         {/* tail fin */}
         <mesh position={[0, 0.3, 0.75]} rotation={[0.25, 0, 0]}>
           <boxGeometry args={[0.06, 0.5, 0.6]} />
-          <meshStandardMaterial color="#6f5fd6" metalness={0.7} roughness={0.35} />
+          <meshStandardMaterial color={paint.wing} metalness={0.7} roughness={0.35} />
         </mesh>
         {/* engine */}
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 1.4]}>
@@ -537,16 +554,16 @@ export function Ship() {
         </mesh>
         <mesh ref={engine} position={[0, 0, 1.45]}>
           <sphereGeometry args={[0.2, 12, 12]} />
-          <meshBasicMaterial color="#5fe6f5" toneMapped={false} />
+          <meshBasicMaterial color={paint.glow} toneMapped={false} />
         </mesh>
         <mesh ref={exhaust} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 2.2]}>
           <coneGeometry args={[0.22, 1.6, 10, 1, true]} />
-          <meshBasicMaterial color="#4ff2ff" transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+          <meshBasicMaterial color={paint.glow} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
         </mesh>
         <sprite position={[0, 0, 1.6]} scale={[0.9, 0.9, 1]}>
-          <spriteMaterial map={tex} color="#4ff2ff" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
+          <spriteMaterial map={tex} color={paint.glow} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
         </sprite>
-        <pointLight ref={engineLight} color="#4ff2ff" intensity={4} distance={7} decay={2} position={[0, 0, 1.8]} />
+        <pointLight ref={engineLight} color={paint.glow} intensity={4} distance={7} decay={2} position={[0, 0, 1.8]} />
       </group>
     </group>
   );

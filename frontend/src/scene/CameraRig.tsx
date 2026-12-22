@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { shipState } from '@/store/shipState';
+import { shipState, input, photoCam } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 import { layoutState, motion } from '@/store/layoutState';
 
@@ -22,6 +22,7 @@ export function CameraRig() {
   const lookAhead = useRef(14);
   const frame = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
   const first = useRef(true);
+  const wasPhoto = useRef(false);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -32,6 +33,38 @@ export function CameraRig() {
     const q = shipState.quaternion;
     const docked = s.phase === 'docked';
     const orbiting = s.phase === 'orbiting';
+
+    if (s.photoMode) {
+      // Free camera orbiting the parked ship. Start from wherever the chase camera was.
+      if (!wasPhoto.current) {
+        wasPhoto.current = true;
+        const rel = desired.subVectors(cam.position, pos);
+        photoCam.distance = THREE.MathUtils.clamp(rel.length(), 4, 40);
+        photoCam.yaw = Math.atan2(rel.x, rel.z);
+        photoCam.pitch = Math.asin(THREE.MathUtils.clamp(rel.y / (rel.length() || 1), -0.95, 0.95));
+        input.lookDX = input.lookDY = 0;
+        if (cam.view) cam.clearViewOffset();
+      }
+      photoCam.yaw -= input.lookDX * 1.6;
+      photoCam.pitch = THREE.MathUtils.clamp(photoCam.pitch + input.lookDY * 1.6, -1.3, 1.3);
+      input.lookDX = input.lookDY = 0;
+      const d = photoCam.distance;
+      desired.set(
+        pos.x + Math.sin(photoCam.yaw) * Math.cos(photoCam.pitch) * d,
+        pos.y + Math.sin(photoCam.pitch) * d,
+        pos.z + Math.cos(photoCam.yaw) * Math.cos(photoCam.pitch) * d,
+      );
+      cam.position.lerp(desired, 1 - Math.exp(-10 * dt));
+      cam.lookAt(pos);
+      cam.fov += (50 - cam.fov) * Math.min(1, dt * 4);
+      cam.updateProjectionMatrix();
+      return;
+    }
+    if (wasPhoto.current) {
+      // Hand back to the chase camera from where the photo camera was, without a cut.
+      wasPhoto.current = false;
+      smoothLook.current.copy(pos);
+    }
 
     // Where the camera wants to sit, in ship space, for the current mode.
     const warp = shipState.warping ? Math.sin(Math.min(1, shipState.warpT) * Math.PI) : 0;

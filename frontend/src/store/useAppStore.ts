@@ -26,6 +26,16 @@ interface AppState {
   /** Flew close enough to the comet. */
   cometCaught: boolean;
   showHelp: boolean;
+  /** Worlds the visitor has docked at (Ship's Log survey). */
+  visited: string[];
+  /** Best ring-trial time in seconds, or null before the first finish. */
+  trialBest: number | null;
+  photoTaken: boolean;
+  /** Ship colour scheme id (see PAINTS). */
+  paint: string;
+  showLog: boolean;
+  /** Photo mode: HUD hidden, ship frozen, camera orbits the ship. */
+  photoMode: boolean;
   activeGame: string | null;
   /** An embedded demo app (Gradio, Streamlit, HF Space) shown full screen. */
   activeEmbed: { title: string; url: string } | null;
@@ -46,6 +56,11 @@ interface AppState {
   addFragment: () => void;
   catchComet: () => void;
   setShowHelp: (v: boolean) => void;
+  setShowLog: (v: boolean) => void;
+  setPhotoMode: (v: boolean) => void;
+  recordTrial: (seconds: number) => boolean;
+  markPhotoTaken: () => void;
+  setPaint: (id: string) => void;
   setActiveGame: (id: string | null) => void;
   setActiveEmbed: (e: { title: string; url: string } | null) => void;
   notify: (text: string) => void;
@@ -72,6 +87,10 @@ interface Saved {
   artifactFound: boolean;
   cometCaught: boolean;
   score: number;
+  visited: string[];
+  trialBest: number | null;
+  photoTaken: boolean;
+  paint: string;
 }
 function loadProgress(): Partial<Saved> {
   try {
@@ -90,7 +109,7 @@ function saveProgress(s: Saved) {
 }
 const saved = loadProgress();
 
-export const useAppStore = create<AppState>((set) => ({
+export const useAppStore = create<AppState>((set, get) => ({
   phase: 'loading',
   target: null,
   docked: null,
@@ -105,13 +124,21 @@ export const useAppStore = create<AppState>((set) => ({
   unlocked: saved.unlocked ?? false,
   cometCaught: saved.cometCaught ?? false,
   showHelp: false,
+  visited: Array.isArray(saved.visited) ? saved.visited : [],
+  trialBest: typeof saved.trialBest === 'number' ? saved.trialBest : null,
+  photoTaken: saved.photoTaken ?? false,
+  paint: saved.paint ?? 'standard',
+  showLog: false,
+  photoMode: false,
   activeGame: null,
   activeEmbed: null,
   toast: null,
 
-  setPhase: (phase) => set({ phase }),
+  // Arriving at a world opens its datapad; the log steps aside for it.
+  setPhase: (phase) => set(phase === 'docked' ? { phase, showLog: false } : { phase }),
   setTarget: (target) => set({ target, docked: null, view: null, phase: 'flying', activeGame: null }),
-  dock: (id) => set({ docked: id, view: id, target: null, phase: 'orbiting' }),
+  dock: (id) =>
+    set((s) => ({ docked: id, view: id, target: null, phase: 'orbiting', visited: s.visited.includes(id) ? s.visited : [...s.visited, id] })),
   undock: () => set({ docked: null, view: null, phase: 'flying', activeGame: null, activeEmbed: null }),
   setView: (view) => set({ view }),
   setHovered: (hovered) => set({ hovered }),
@@ -128,7 +155,17 @@ export const useAppStore = create<AppState>((set) => ({
       return { fragments, unlocked };
     }),
   catchComet: () => set({ cometCaught: true }),
-  setShowHelp: (showHelp) => set({ showHelp }),
+  setShowHelp: (showHelp) => set(showHelp ? { showHelp, showLog: false } : { showHelp }),
+  setShowLog: (showLog) => set(showLog ? { showLog, showHelp: false } : { showLog }),
+  setPhotoMode: (photoMode) => set(photoMode ? { photoMode, showHelp: false, showLog: false } : { photoMode }),
+  recordTrial: (seconds) => {
+    const best = get().trialBest;
+    const isBest = best === null || seconds < best;
+    if (isBest) set({ trialBest: seconds });
+    return isBest;
+  },
+  markPhotoTaken: () => set({ photoTaken: true }),
+  setPaint: (paint) => set({ paint }),
   setActiveGame: (activeGame) => set({ activeGame }),
   setActiveEmbed: (activeEmbed) => set({ activeEmbed }),
   notify: (text) => set({ toast: { text, at: Date.now() } }),
@@ -140,9 +177,23 @@ useAppStore.subscribe((s, prev) => {
     s.unlocked !== prev.unlocked ||
     s.artifactFound !== prev.artifactFound ||
     s.cometCaught !== prev.cometCaught ||
-    s.score !== prev.score
+    s.score !== prev.score ||
+    s.visited !== prev.visited ||
+    s.trialBest !== prev.trialBest ||
+    s.photoTaken !== prev.photoTaken ||
+    s.paint !== prev.paint
   ) {
-    saveProgress({ fragments: s.fragments, unlocked: s.unlocked, artifactFound: s.artifactFound, cometCaught: s.cometCaught, score: s.score });
+    saveProgress({
+      fragments: s.fragments,
+      unlocked: s.unlocked,
+      artifactFound: s.artifactFound,
+      cometCaught: s.cometCaught,
+      score: s.score,
+      visited: s.visited,
+      trialBest: s.trialBest,
+      photoTaken: s.photoTaken,
+      paint: s.paint,
+    });
   }
 });
 
