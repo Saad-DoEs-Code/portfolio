@@ -184,22 +184,39 @@ export function Readouts({ snap }: { snap: Snap }) {
   return (
     <div className="instrument readouts" aria-label="Ship readouts">
       <span className="caption">Readouts</span>
-      <span>speed</span>
-      <b>{speed.toFixed(0)}</b>
-      <span>heading</span>
-      <b>{String(Math.round(snap.heading) % 360).padStart(3, '0')}°</b>
-      <span>dest</span>
-      <b>{dest ? dest.name : '—'}</b>
-      <span>range</span>
-      <b>{dest ? `${Math.max(0, Math.round(dest.dist))} km` : '—'}</b>
-      <span>score</span>
-      <b>{score}</b>
-      <span>ore</span>
-      <b className={unlocked ? 'accent' : ''}>{unlocked ? 'vault open' : `${fragments}/${fragmentsToUnlock}`}</b>
-      <span>core</span>
-      <b className={artifactFound ? 'accent' : ''}>{artifactFound ? 'found' : 'missing'}</b>
-      <span>comet</span>
-      <b className={cometCaught ? 'accent' : ''}>{cometCaught ? 'caught' : snap.comet ? `${Math.round(snap.comet.dist)} km` : '—'}</b>
+      {/* Each label/value pair is a group so the phone HUD can show a compact strip of the key ones. */}
+      <div className="ro" data-k="speed">
+        <span>speed</span>
+        <b>{speed.toFixed(0)}</b>
+      </div>
+      <div className="ro" data-k="heading">
+        <span>heading</span>
+        <b>{String(Math.round(snap.heading) % 360).padStart(3, '0')}°</b>
+      </div>
+      <div className="ro" data-k="dest">
+        <span>dest</span>
+        <b>{dest ? dest.name : '—'}</b>
+      </div>
+      <div className="ro" data-k="range">
+        <span>range</span>
+        <b>{dest ? `${Math.max(0, Math.round(dest.dist))} km` : '—'}</b>
+      </div>
+      <div className="ro" data-k="score">
+        <span>score</span>
+        <b>{score}</b>
+      </div>
+      <div className="ro" data-k="ore">
+        <span>ore</span>
+        <b className={unlocked ? 'accent' : ''}>{unlocked ? 'vault open' : `${fragments}/${fragmentsToUnlock}`}</b>
+      </div>
+      <div className="ro" data-k="core">
+        <span>core</span>
+        <b className={artifactFound ? 'accent' : ''}>{artifactFound ? 'found' : 'missing'}</b>
+      </div>
+      <div className="ro" data-k="comet">
+        <span>comet</span>
+        <b className={cometCaught ? 'accent' : ''}>{cometCaught ? 'caught' : snap.comet ? `${Math.round(snap.comet.dist)} km` : '—'}</b>
+      </div>
     </div>
   );
 }

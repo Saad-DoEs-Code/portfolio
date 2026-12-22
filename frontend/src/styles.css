@@ -293,6 +293,7 @@ body[data-docked='1'] .brand .role { display: none; }
   color: var(--ink-3);
   min-width: 190px;
 }
+.readouts .ro { display: contents; }
 .readouts b { color: var(--ink); font-weight: 500; text-align: right; }
 .readouts b.accent { color: var(--accent); }
 
@@ -568,32 +569,99 @@ body[data-docked='1'] .brand .role { display: none; }
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 760px) {
-  .hud-top { grid-template-columns: 1fr auto; }
-  .compass { display: none; }
-  .nav { left: 0.9rem; top: auto; bottom: calc(3rem + var(--safe-bottom)); transform: none; border-left: 0; flex-direction: row; flex-wrap: wrap; gap: 0.1rem 0.4rem; max-width: calc(100vw - 100px); }
-  .nav button { min-width: 0; padding: 0.3rem 0.4rem; grid-template-columns: 1fr; border-left: 0; border-bottom: 2px solid transparent; margin: 0; }
-  .nav button .idx, .nav button span { display: none; }
-  .nav button b { font-size: 16px; }
-  .nav button.active { border-bottom-color: var(--accent); }
+/* ---------- Phones: portrait (narrow) and landscape (short) ---------- */
+@media (max-width: 760px), (max-height: 520px) {
+  /* Top bar: name and the three action buttons, at full touch size. */
+  .hud-top { grid-template-columns: 1fr auto; left: 0.75rem; right: 0.75rem; }
   .brand .role { display: none; }
-  .minimap { display: none; }
-  .readouts { min-width: 0; padding: 0.4rem 0.6rem; }
-  .status-line { left: 0.9rem; bottom: calc(6.4rem + var(--safe-bottom)); font-size: 10px; }
+  .hud-actions .btn.icon { width: 44px; height: 44px; font-size: 12px; }
+
+  /* No room for the compass or system map; the destination bar and readouts replace them. */
+  .compass, .minimap { display: none; }
+  .hud-center { position: absolute; left: 0; right: 0; top: calc(6.2rem + var(--safe-top)); pointer-events: none; }
+
+  /* Readouts: one compact strip under the top bar, key values only. */
+  .hud-bottom { top: calc(3.9rem + var(--safe-top)); bottom: auto; left: 0.75rem; right: 0.75rem; justify-content: center; }
+  .readouts {
+    display: flex; flex-wrap: nowrap; gap: 0.9rem; min-width: 0; max-width: 100%;
+    padding: 0.4rem 0.75rem; font-size: 11px; overflow: hidden; white-space: nowrap;
+  }
+  .readouts .caption { display: none; }
+  .readouts .ro { display: flex; gap: 0.35rem; align-items: baseline; min-width: 0; }
+  .readouts .ro[data-k="heading"], .readouts .ro[data-k="core"], .readouts .ro[data-k="comet"], .readouts .ro[data-k="ore"] { display: none; }
+  .readouts .ro[data-k="dest"] b { overflow: hidden; text-overflow: ellipsis; max-width: 9.5rem; }
+
+  /* Destinations: one scrollable bar along the bottom with real buttons. */
+  .nav {
+    left: 0; right: 0; top: auto; bottom: 0; transform: none; max-width: none;
+    flex-direction: row; flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
+    padding: 0.6rem 0.75rem calc(0.6rem + var(--safe-bottom));
+    border-left: 0;
+    background: linear-gradient(0deg, rgba(11, 9, 20, 0.92), rgba(11, 9, 20, 0.6) 70%, transparent);
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav button {
+    flex: none; display: flex; align-items: center; min-width: 0; min-height: 44px; margin: 0;
+    padding: 0 0.95rem; border: 1px solid var(--line-strong); border-radius: var(--radius);
+    background: rgba(20, 17, 29, 0.85);
+  }
+  .nav button .idx, .nav button span { display: none; }
+  .nav button b { font-size: 17px; }
+  .nav button:hover, .nav button.hovered { transform: none; border-color: var(--ink-2); }
+  .nav button.active { border-color: var(--accent); color: var(--accent); }
+  .nav button.docked { border-color: var(--ink); }
+
+  /* Status line sits just above the destination bar; Fire/Thrust on the right above it. */
+  .status-line {
+    left: 0.75rem; right: 0.75rem; bottom: calc(4.6rem + var(--safe-bottom));
+    text-align: center; font-size: 11px; overflow: hidden; text-overflow: ellipsis;
+  }
+  .touch-controls { right: 0.75rem; bottom: calc(6.4rem + var(--safe-bottom)); }
+  .touch-controls button { width: 60px; height: 60px; }
+  .help { top: auto; bottom: calc(6.4rem + var(--safe-bottom)); right: 0.75rem; max-height: 55vh; overflow-y: auto; }
+
+  /* Datapad fills the screen; buttons and tabs at touch size. */
   .panel { width: 100vw; background: rgba(20, 17, 29, 0.98); }
   .panel-head { padding-left: 1.25rem; padding-right: 1.25rem; }
   .panel-head h2 { font-size: 2.4rem; }
   .panel-body { padding-left: 1.25rem; padding-right: 1.25rem; }
-  .help { top: auto; bottom: calc(9rem + var(--safe-bottom)); right: 0.9rem; }
+  .tabs button { min-height: 44px; font-size: 12px; }
+  .chat-input input, .chat-input .btn { min-height: 44px; }
+  .btn.small { min-height: 44px; padding: 0.3rem 0.85rem; }
+  .menu-list button { min-height: 48px; }
+  .filters button { min-height: 36px; }
+
+  /* iPhones zoom the page into any text field under 16px; keep inputs at 16px. */
+  .chat-input input, .form input, .form textarea { font-size: 16px; }
+
   .timeline > li { grid-template-columns: 1fr; gap: 0.2rem; }
   .skills dl { grid-template-columns: 1fr; }
   .skills dd { border-top: 0; padding-top: 0; }
   .menu { background: linear-gradient(180deg, rgba(11, 9, 20, 0.2) 0%, rgba(11, 9, 20, 0.9) 45%); }
+
+  /* While a section is open the HUD underneath is just noise. */
   body[data-docked='1'] .nav,
   body[data-docked='1'] .touch-controls,
   body[data-docked='1'] .status-line,
   body[data-docked='1'] .hud-bottom,
+  body[data-docked='1'] .hud-center,
   body[data-docked='1'] .hud-top { display: none; }
+}
+
+/* Landscape phones: very little height, so tighten the menu and the datapad header. */
+@media (max-height: 520px) {
+  .menu { justify-content: center; background: linear-gradient(100deg, rgba(11, 9, 20, 0.95) 0%, rgba(11, 9, 20, 0.75) 50%, rgba(11, 9, 20, 0.1) 85%); }
+  .menu-title { font-size: clamp(2.6rem, 14vh, 5rem); }
+  .menu-sub { margin: 0.4rem 0 0.8rem; }
+  .menu-list { margin-bottom: 0.6rem; }
+  .menu-list button { font-size: 1.4rem; min-height: 44px; padding-top: 0.1rem; padding-bottom: 0.1rem; }
+  .menu-top { display: none; }
+  .panel-head { padding-top: calc(0.7rem + var(--safe-top)); }
+  .panel-head h2 { font-size: 1.9rem; }
+  .panel-head p { display: none; }
+  .touch-controls { flex-direction: row; bottom: calc(4.6rem + var(--safe-bottom)); }
+  .touch-controls button { width: 56px; height: 56px; }
+  .status-line { right: calc(0.75rem + 140px); text-align: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
