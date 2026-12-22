@@ -11,7 +11,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from .builds import BuildError, extract_build
-from .models import Demo, Game
+from .models import Demo, Game, LeaderboardEntry
 from .scraper import ScrapeError, is_public_address, parse, validate_url
 
 
@@ -267,3 +267,56 @@ class DemoEndpointTests(TestCase):
     def test_wrong_kind_is_404(self):
         r = self.post("/api/demos/scrape/chat/", {"messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(r.status_code, 404)
+
+
+class LeaderboardTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def post(self, **over):
+        body = {"mission": "survival", "difficulty": "normal", "name": "Nova", "score": 4200, "wave": 6, "seconds": 210, "won": False}
+        body.update(over)
+        return self.client.post("/api/leaderboard/", data=json.dumps(body), content_type="application/json")
+
+    def test_submit_and_read_back(self):
+        r = self.post()
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()["rank"], 1)
+        r = self.client.get("/api/leaderboard/?mission=survival&difficulty=normal")
+        self.assertEqual([e["name"] for e in r.json()["entries"]], ["Nova"])
+
+    def test_ranks_and_best_per_name(self):
+        self.post(name="Ace", score=9000, wave=8, seconds=400)
+        self.post(name="Nova", score=3000)
+        self.post(name="nova", score=5000)
+        r = self.post(name="Kit", score=4000)
+        self.assertEqual(r.json()["rank"], 3)  # Ace and Nova (best 5000) are ahead
+        names = [e["name"] for e in r.json()["entries"]]
+        self.assertEqual(names, ["Ace", "nova", "Kit"])
+
+    def test_boards_are_separate_per_difficulty_and_mission(self):
+        self.post(difficulty="hard")
+        self.post(mission="hold-the-line", wave=5, seconds=120)
+        r = self.client.get("/api/leaderboard/?mission=survival&difficulty=normal")
+        self.assertEqual(r.json()["entries"], [])
+
+    def test_rejects_bad_input(self):
+        self.assertEqual(self.post(name="x").status_code, 400)
+        self.assertEqual(self.post(name="<script>").status_code, 400)
+        self.assertEqual(self.post(name="NaziPilot").status_code, 400)
+        self.assertEqual(self.post(score=10**9).status_code, 400)
+        self.assertEqual(self.post(wave=20, seconds=10).status_code, 400)
+        self.assertEqual(self.post(mission="hold-the-line", wave=9, seconds=500).status_code, 400)
+        self.assertEqual(self.post(difficulty="insane").status_code, 400)
+        self.assertEqual(self.client.get("/api/leaderboard/?mission=x&difficulty=normal").status_code, 400)
+
+    def test_hidden_entries_never_show(self):
+        self.post(name="Cheater", score=99000, wave=12, seconds=600)
+        LeaderboardEntry.objects.filter(name="Cheater").update(hidden=True)
+        r = self.client.get("/api/leaderboard/?mission=survival&difficulty=normal")
+        self.assertEqual(r.json()["entries"], [])
+
+    def test_rate_limited(self):
+        for i in range(12):
+            self.assertEqual(self.post(name=f"Pilot{i}").status_code, 201)
+        self.assertEqual(self.post(name="Pilot99").status_code, 429)

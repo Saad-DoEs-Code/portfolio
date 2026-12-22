@@ -3,6 +3,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { useArena } from '@/store/arenaState';
 import { formatTime } from '@/scene/TimeTrial';
 import { audio } from '@/audio/AudioEngine';
+import { MAX_CREDITS_PER_RUN, MAX_LEVEL, UPGRADES } from '@/data/upgrades';
+import { LeaderboardList } from '../Leaderboard';
 
 export const Stars = ({ n, of = 3 }: { n: number; of?: number }) => (
   <span className="stars" aria-label={`${n} of ${of} stars`}>
@@ -11,6 +13,51 @@ export const Stars = ({ n, of = 3 }: { n: number; of?: number }) => (
     ))}
   </span>
 );
+
+/** Credits and the four ship upgrades. */
+function Hangar() {
+  const credits = useAppStore((s) => s.credits);
+  const levels = useAppStore((s) => s.upgrades);
+  const buy = useAppStore((s) => s.buyUpgrade);
+  return (
+    <article className="mission hangar">
+      <div className="meta">
+        <span>Hangar · upgrades carry into every mission</span>
+        <span className="credits">{credits.toLocaleString()} cr</span>
+      </div>
+      <ul className="upgrades">
+        {UPGRADES.map((u) => {
+          const lvl = levels[u.id];
+          const cost = lvl < MAX_LEVEL ? u.costs[lvl] : 0;
+          const maxed = lvl >= MAX_LEVEL;
+          return (
+            <li key={u.id}>
+              <div>
+                <b>{u.name}</b>
+                <span>{u.effect} per level</span>
+              </div>
+              <span className="pips" aria-label={`Level ${lvl} of ${MAX_LEVEL}`}>
+                {Array.from({ length: MAX_LEVEL }, (_, i) => (
+                  <i key={i} className={i < lvl ? 'on' : ''} />
+                ))}
+              </span>
+              <button
+                className="btn small"
+                disabled={maxed || credits < cost}
+                onClick={() => {
+                  if (buy(u.id)) audio.playArtifact();
+                }}
+              >
+                {maxed ? 'Max' : `${cost} cr`}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="difficulty-note">Every run pays credits, win or lose: one per ten points scored, up to {MAX_CREDITS_PER_RUN.toLocaleString()} a run.</p>
+    </article>
+  );
+}
 
 /** Bastion's datapad: the mission board. */
 export function BastionSection() {
@@ -27,6 +74,8 @@ export function BastionSection() {
         Bastion runs combat drills for passing pilots. Pick a mission and you are taken to a debris field outside the system. Your score and stars are saved in this
         browser.
       </p>
+
+      <Hangar />
 
       {MISSIONS.map((m) => {
         const r = results[resultKey(m.id, difficulty)];
@@ -53,7 +102,7 @@ export function BastionSection() {
               ))}
             </ol>
             <div className="enemy-list">
-              {(['swarmer', 'gunner', 'shielded', 'bomber', 'boss'] as const).map((k) => (
+              {m.enemies.map((k) => (
                 <span key={k} style={{ ['--swatch' as string]: ENEMIES[k].color }}>
                   {ENEMIES[k].name}
                 </span>
@@ -99,6 +148,10 @@ export function BastionSection() {
                 {r ? 'Fly again' : 'Launch mission'}
               </button>
             </div>
+            <details className="lb-details">
+              <summary>Top pilots · {DIFFICULTIES[difficulty].label}</summary>
+              <LeaderboardList mission={m.id} difficulty={difficulty} />
+            </details>
           </article>
         );
       })}

@@ -11,8 +11,9 @@ import {
   BEACON_HP,
   BEACON_RADIUS,
   ENEMIES,
-  PLAYER_SHIELD,
   missionById,
+  survivalBossScale,
+  survivalWave,
   type EnemyType,
 } from '@/data/missions';
 import { combat, COUNTDOWN, finishRun, say, useArena, type Enemy } from '@/store/arenaState';
@@ -31,6 +32,10 @@ const c1 = new THREE.Color();
 const c2 = new THREE.Color();
 const WHITE = new THREE.Color('#ffffff');
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+/** Instances drawn per enemy type, and the most of one type alive at once. */
+const PER_TYPE = 24;
+/** When the boss last called in swarmers; -1 until it is enraged. Reset whenever a boss spawns. */
+let rageAt = -1;
 
 /* ------------------------------------------- Debris ------------------------------------------- */
 
@@ -91,7 +96,19 @@ function blast(at: THREE.Vector3, size: number, color: string) {
   b.live = true;
 }
 
+/** Room in the enemy pool, and in that type's instanced mesh, for one more. */
+function canSpawn(type: EnemyType) {
+  let free = 0;
+  let same = 0;
+  for (const e of combat.enemies) {
+    if (!e.alive) free++;
+    else if (e.type === type) same++;
+  }
+  return free > 0 && (type === 'boss' || same < PER_TYPE);
+}
+
 function spawn(type: EnemyType, near?: THREE.Vector3) {
+  if (!canSpawn(type)) return;
   const e = combat.enemies.find((x) => !x.alive);
   if (!e) return;
   const spec = ENEMIES[type];
@@ -106,7 +123,10 @@ function spawn(type: EnemyType, near?: THREE.Vector3) {
   }
   e.type = type;
   e.alive = true;
-  e.hp = type === 'boss' ? combat.tune.bossHp : spec.hp;
+  e.hp =
+    type === 'boss'
+      ? Math.round(combat.tune.bossHp * (combat.mode === 'survival' ? survivalBossScale(combat.wave) : 1))
+      : spec.hp;
   e.vel.set(0, 0, 0);
   e.quat.setFromRotationMatrix(m1.lookAt(e.pos, ORIGIN, UP));
   e.cd = rand(1, 2.4) * combat.tune.fireDelay;
@@ -117,6 +137,7 @@ function spawn(type: EnemyType, near?: THREE.Vector3) {
   if (type === 'boss') {
     combat.bossHp = e.hp;
     combat.bossMax = e.hp;
+    rageAt = -1;
   }
 }
 
@@ -162,16 +183,17 @@ function kill(e: Enemy, scored: boolean) {
 
 function startWave(n: number) {
   const mission = missionById(combat.missionId);
+  const spec = mission.mode === 'survival' ? survivalWave(n) : mission.waves[n - 1];
   const low = useAppStore.getState().quality === 'low';
   combat.wave = n;
   combat.waveState = 'fighting';
   combat.queue = [];
-  for (const g of mission.waves[n - 1].groups) {
+  for (const g of spec.groups) {
     const count = g.type === 'boss' ? g.count : Math.max(1, Math.round(g.count * combat.tune.count * (low ? 0.8 : 1)));
     for (let i = 0; i < count; i++) combat.queue.push({ type: g.type, at: combat.t + (g.delay ?? 0) + i * (g.every ?? 0) });
   }
   combat.queue.sort((a, b) => a.at - b.at);
-  const boss = mission.waves[n - 1].groups.some((g) => g.type === 'boss');
+  const boss = spec.groups.some((g) => g.type === 'boss');
   say(boss ? `Wave ${n} · boss incoming` : `Wave ${n}`, 2.4, true);
   audio.playDock(boss ? 196 : 329.63);
 }
@@ -179,7 +201,6 @@ function startWave(n: number) {
 /* --------------------------------------------- Scene --------------------------------------------- */
 
 const TYPES: Exclude<EnemyType, 'boss'>[] = ['swarmer', 'gunner', 'shielded', 'bomber'];
-const PER_TYPE = 24;
 const RADAR = 8;
 
 export function Arena() {
@@ -211,7 +232,6 @@ export function Arena() {
   const boundary = useRef<THREE.MeshBasicMaterial>(null);
   const lastBump = useRef(0);
   const lastWarn = useRef(-10);
-  const lastRage = useRef(0);
 
   useLayoutEffect(() => {
     const mesh = debrisMesh.current;
@@ -236,6 +256,11 @@ export function Arena() {
 
   useFrame((state, rawDt) => {
     if (!combat.active) return;
+    // A new run starts at t = 0: clear timers left over from the previous one.
+    if (combat.t === 0) {
+      lastBump.current = -10;
+      lastWarn.current = -10;
+    }
     const dt = Math.min(rawDt, 0.05);
     const t = (combat.t += dt);
     const ship = shipState.position;
@@ -248,18 +273,28 @@ export function Arena() {
     if (!ended) {
       if (combat.waveState === 'countdown' && t >= COUNTDOWN) startWave(1);
       else if (combat.waveState === 'fighting') {
-        while (combat.queue.length && combat.queue[0].at <= t) spawn(combat.queue.shift()!.type);
+        while (combat.queue.length && combat.queue[0].at <= t) {
+          // A full pool waits: the enemy arrives a moment later instead of being dropped.
+          if (!canSpawn(combat.queue[0].type)) {
+            combat.queue.forEach((q) => (q.at = Math.max(q.at, t + 0.5)));
+            break;
+          }
+          spawn(combat.queue.shift()!.type);
+        }
         if (!combat.queue.length && !combat.enemies.some((e) => e.alive)) {
+          combat.cleared = combat.wave;
           if (combat.wave >= combat.totalWaves) {
             say('Mission complete', 3, true);
             finishRun(true);
           } else {
-            const bonus = Math.round(200 * combat.wave * combat.tune.score);
+            const survival = combat.mode === 'survival';
+            const bonus = Math.round((survival ? 150 : 200) * combat.wave * combat.tune.score);
             combat.score += bonus;
-            combat.shield = PLAYER_SHIELD;
+            combat.shield = combat.maxShield;
+            if (survival) combat.hull = Math.min(combat.maxHull, combat.hull + 20);
             combat.waveState = 'break';
             combat.breakUntil = t + 4;
-            say(`Wave ${combat.wave} cleared · +${bonus}`, 2.6, true);
+            say(`Wave ${combat.wave} cleared · +${bonus}${survival ? ' · hull patched' : ''}`, 2.6, true);
             audio.playArtifact();
           }
         }
@@ -267,7 +302,7 @@ export function Arena() {
     }
 
     /* ---- player: shield regen, debris, beacon and boundary ---- */
-    if (!ended && t - combat.lastHit > combat.tune.regenDelay) combat.shield = Math.min(PLAYER_SHIELD, combat.shield + combat.tune.regenRate * dt);
+    if (!ended && t - combat.lastHit > combat.tune.regenDelay) combat.shield = Math.min(combat.maxShield, combat.shield + combat.tune.regenRate * combat.regen * dt);
     combat.hitFlash = Math.max(0, combat.hitFlash - dt * 2.2);
     if (!combat.shipDown) {
       const pushOut = (center: THREE.Vector3, radius: number) => {
@@ -359,6 +394,16 @@ export function Arena() {
           break;
         }
         case 'bomber': {
+          if (combat.mode === 'survival') {
+            // No beacon to hit: bombers dive at the ship instead.
+            steer(e, t1.copy(toShip).normalize().multiplyScalar(speed * 1.2), 1, dt);
+            lookAlong(e, e.vel, 2, dt);
+            if (dShip < spec.radius + SHIP_R + 0.4) {
+              hitPlayer(20);
+              kill(e, false);
+            }
+            break;
+          }
           const toBeacon = t1.copy(ORIGIN).sub(e.pos);
           const d = toBeacon.length();
           steer(e, toBeacon.normalize().multiplyScalar(speed), 1, dt);
@@ -394,9 +439,9 @@ export function Arena() {
             const aim = t3.copy(ship).addScaledVector(shipVel, dShip / 30 * 0.5).sub(e.pos).normalize();
             for (const off of [-0.08, 0, 0.08]) shoot(e.pos, t2.copy(aim).applyAxisAngle(UP, off), 30, 6);
           }
-          if (enraged && t - lastRage.current > 9) {
-            if (lastRage.current === 0) say('The Warden is enraged', 2);
-            lastRage.current = t;
+          if (enraged && (rageAt < 0 || t - rageAt > 9)) {
+            if (rageAt < 0) say('The Warden is enraged', 2);
+            rageAt = t;
             for (let i = 0; i < 3; i++) spawn('swarmer', e.pos);
           }
           // Ramming the boss hurts.
@@ -453,7 +498,7 @@ export function Arena() {
             break;
           }
         }
-        e.hp -= 1;
+        e.hp -= combat.laserDamage;
         e.flash = 1;
         if (e.hp <= 0) kill(e, true);
         break;
@@ -463,7 +508,7 @@ export function Arena() {
     }
 
     /* ---- beacon ---- */
-    if (!ended && combat.beacon <= 0) {
+    if (!ended && combat.mode === 'defend' && combat.beacon <= 0) {
       blast(ORIGIN, 10, '#ff5d5d');
       say('Beacon lost', 3, true);
       finishRun(false);

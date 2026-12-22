@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { BEACON_HP, DIFFICULTIES, PLAYER_HULL, PLAYER_SHIELD, missionById } from '@/data/missions';
+import { BEACON_HP, DIFFICULTIES, missionById } from '@/data/missions';
 import { aliveCount, combat, comboMultiplier, COUNTDOWN, useArena } from '@/store/arenaState';
 import { useAppStore } from '@/store/useAppStore';
 import { formatTime } from '@/scene/TimeTrial';
 import { audio } from '@/audio/AudioEngine';
 import { TouchControls } from './TouchControls';
 import { Stars } from './sections/BastionSection';
+import { SubmitScore } from './Leaderboard';
 
 /** What the combat HUD shows; read from the per-frame combat state a dozen times a second. */
 function readCombat() {
@@ -24,6 +25,9 @@ function readCombat() {
     bossHp: combat.bossHp,
     bossMax: combat.bossMax,
     hitFlash: combat.hitFlash,
+    maxHull: combat.maxHull,
+    maxShield: combat.maxShield,
+    survival: combat.mode === 'survival',
     outOfBounds: combat.outOfBounds,
   };
 }
@@ -67,7 +71,7 @@ export function ArenaHUD() {
         <div className="arena-title">
           <span className="name">{mission.title}</span>
           <span className="role">
-            {DIFFICULTIES[combat.difficulty].label} · {c.wave ? `wave ${c.wave}/${c.total}` : 'get ready'} · {c.left} hostile{c.left === 1 ? '' : 's'}
+            {DIFFICULTIES[combat.difficulty].label} · {c.wave ? (c.survival ? `wave ${c.wave}` : `wave ${c.wave}/${c.total}`) : 'get ready'} · {`${c.left} hostile${c.left === 1 ? '' : 's'}`}
           </span>
         </div>
         <div className="arena-score">
@@ -94,15 +98,15 @@ export function ArenaHUD() {
       )}
 
       <div className="arena-bars">
-        <Bar label="Hull" value={c.hull} max={PLAYER_HULL} tone="hull" />
-        <Bar label="Shield" value={c.shield} max={PLAYER_SHIELD} tone="shield" />
-        <Bar label="Beacon" value={c.beacon} max={BEACON_HP} tone="beacon" />
+        <Bar label="Hull" value={c.hull} max={c.maxHull} tone="hull" />
+        <Bar label="Shield" value={c.shield} max={c.maxShield} tone="shield" />
+        {!c.survival && <Bar label="Beacon" value={c.beacon} max={BEACON_HP} tone="beacon" />}
       </div>
 
       {countdown > 0 && (
         <div className="arena-center">
           <b className="count" key={countdown}>{countdown}</b>
-          <span>Protect the beacon</span>
+          <span>{c.survival ? 'Survive as long as you can' : 'Protect the beacon'}</span>
         </div>
       )}
       {!countdown && !over && c.message && (
@@ -117,7 +121,7 @@ export function ArenaHUD() {
           <span className="eyebrow">
             {mission.title} · {DIFFICULTIES[result.difficulty].label}
           </span>
-          <h2>{result.won ? 'Mission complete' : 'Mission failed'}</h2>
+          <h2>{result.mode === 'survival' ? `Survived ${result.cleared} wave${result.cleared === 1 ? '' : 's'}` : result.won ? 'Mission complete' : 'Mission failed'}</h2>
           <Stars n={result.stars} />
           <table>
             <tbody>
@@ -126,15 +130,23 @@ export function ArenaHUD() {
               {result.won && <tr><td>Hull bonus</td><td>+{result.hullBonus.toLocaleString()}</td></tr>}
               <tr className="total"><td>Score</td><td>{result.score.toLocaleString()}</td></tr>
               <tr><td>Best</td><td>{result.isBest ? 'new best' : result.best.toLocaleString()}</td></tr>
-              <tr><td>Reached</td><td>wave {result.wave}/{c.total} · {result.kills} kills · {formatTime(result.seconds)}</td></tr>
+              <tr>
+                <td>Reached</td>
+                <td>
+                  wave {result.wave}
+                  {result.mode === 'survival' ? '' : `/${c.total}`} · {result.kills} kills · {formatTime(result.seconds)}
+                </td>
+              </tr>
+              <tr className="earned"><td>Credits</td><td>+{result.credits.toLocaleString()} cr</td></tr>
             </tbody>
           </table>
+          <SubmitScore key={`${result.missionId}-${result.score}-${result.seconds}`} result={result} />
           <div className="actions">
             <button className="btn primary" onClick={() => launch(missionId)}>Fly again</button>
             <button className="btn" onClick={leave}>Back to Bastion</button>
           </div>
           <div className="results-difficulty">
-            {result.won && result.difficulty !== 'hard' && (
+            {result.mode === 'defend' && result.won && result.difficulty !== 'hard' && (
               <button
                 className="link"
                 onClick={() => {
@@ -145,7 +157,7 @@ export function ArenaHUD() {
                 Try {result.difficulty === 'easy' ? 'Normal' : 'Hard'} →
               </button>
             )}
-            {!result.won && result.difficulty !== 'easy' && (
+            {result.mode === 'defend' && !result.won && result.difficulty !== 'easy' && (
               <button
                 className="link"
                 onClick={() => {

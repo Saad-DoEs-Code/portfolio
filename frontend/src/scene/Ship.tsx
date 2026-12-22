@@ -479,7 +479,7 @@ export function Ship() {
     audio.setThrottle(throttle, shipState.boosting);
 
     // Fire
-    if (input.fire && s.phase === 'flying' && !shipState.warping && t - lastShot.current > 0.15) {
+    if (input.fire && s.phase === 'flying' && !shipState.warping && t - lastShot.current > (combat.active ? combat.fireInterval : 0.15)) {
       lastShot.current = t;
       shotSide.current *= -1;
       const muzzle = tmpB.set(0.8 * shotSide.current, -0.05, -0.2).applyQuaternion(q).add(pos);

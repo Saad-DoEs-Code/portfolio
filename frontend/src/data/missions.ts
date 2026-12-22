@@ -29,9 +29,14 @@ export interface Mission {
   id: string;
   title: string;
   kind: string;
+  /** 'defend' protects the beacon through fixed waves; 'survival' runs generated waves until the ship is lost. */
+  mode: 'defend' | 'survival';
   brief: string;
   objectives: [string, string, string];
+  /** Fixed waves for 'defend' missions. Survival waves come from survivalWave(). */
   waves: WaveSpec[];
+  /** Enemies the briefing lists. */
+  enemies: EnemyType[];
 }
 
 export const MISSIONS: Mission[] = [
@@ -39,6 +44,8 @@ export const MISSIONS: Mission[] = [
     id: 'hold-the-line',
     title: 'Hold the Line',
     kind: 'Wave defence · 5 waves · boss',
+    mode: 'defend',
+    enemies: ['swarmer', 'gunner', 'shielded', 'bomber', 'boss'],
     brief:
       'Raiders are coming for the relay beacon at the centre of the debris field. Shoot them down before they reach it. Bombers go straight for the beacon, so deal with them first.',
     objectives: ['Survive all five waves', 'Keep the beacon above 50%', 'Finish with your hull above 50% too'],
@@ -63,7 +70,38 @@ export const MISSIONS: Mission[] = [
       { groups: [{ type: 'boss', count: 1 }, { type: 'swarmer', count: 4, delay: 3, every: 0.8 }] },
     ],
   },
+  {
+    id: 'survival',
+    title: 'Endless Survival',
+    kind: 'Score attack · endless waves · leaderboard',
+    mode: 'survival',
+    enemies: ['swarmer', 'gunner', 'bomber', 'shielded', 'boss'],
+    brief:
+      'No beacon this time, just you. Waves keep coming and keep growing, with the Warden back every fifth wave. Bombers dive at your ship. Each cleared wave patches 20 hull.',
+    objectives: ['Clear 5 waves', 'Clear 10 waves', 'Clear 15 waves'],
+    waves: [],
+  },
 ];
+
+/** Survival wave n (1-based): more and tougher enemies as n grows, a boss every fifth wave. */
+export function survivalWave(n: number): WaveSpec {
+  const groups: WaveSpec['groups'] = [];
+  const pace = Math.max(0.3, 0.75 - n * 0.03);
+  if (n % 5 === 0) {
+    groups.push({ type: 'boss', count: 1 });
+    groups.push({ type: 'swarmer', count: 3 + n / 5, delay: 3, every: 0.8 });
+    if (n >= 10) groups.push({ type: 'gunner', count: Math.floor(n / 5), delay: 8, every: 1.5 });
+    return { groups };
+  }
+  groups.push({ type: 'swarmer', count: Math.min(16, 4 + n * 1.5), every: pace });
+  if (n >= 2) groups.push({ type: 'gunner', count: Math.min(9, Math.floor(n * 0.8)), delay: 2.5, every: pace * 2 });
+  if (n >= 3) groups.push({ type: 'bomber', count: Math.min(8, Math.floor((n - 1) * 0.6)), delay: 4, every: pace * 2.2 });
+  if (n >= 4) groups.push({ type: 'shielded', count: Math.min(6, Math.floor((n - 2) * 0.5)), delay: 6, every: pace * 2.5 });
+  return { groups };
+}
+
+/** Boss health in survival grows each time it returns. */
+export const survivalBossScale = (n: number) => 0.7 + 0.25 * (n / 5 - 1);
 
 export const missionById = (id: string) => MISSIONS.find((m) => m.id === id) ?? MISSIONS[0];
 
@@ -117,6 +155,9 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
 export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 /** Where a mission's best result is saved: one record per difficulty. */
 export const resultKey = (missionId: string, d: Difficulty) => `${missionId}:${d}`;
+
+/** Survival stars come from waves cleared: 5, 10 and 15. */
+export const survivalStars = (cleared: number) => (cleared >= 15 ? 3 : cleared >= 10 ? 2 : cleared >= 5 ? 1 : 0);
 
 export function starsFor(won: boolean, beacon: number, hull: number) {
   if (!won) return 0;

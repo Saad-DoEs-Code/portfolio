@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { SectionId, World } from '@/data/portfolio';
 import type { Difficulty } from '@/data/missions';
+import { MAX_LEVEL, UPGRADES, type UpgradeId, type UpgradeLevels } from '@/data/upgrades';
 import { useContent } from './useContent';
 
 export interface MissionResult {
@@ -41,6 +42,11 @@ interface AppState {
   /** Best result per Bastion mission. */
   missions: Record<string, MissionResult>;
   difficulty: Difficulty;
+  /** Earned in Bastion missions, spent on upgrades. */
+  credits: number;
+  upgrades: UpgradeLevels;
+  /** Last name used on the leaderboard. */
+  pilotName: string;
   /** Ship colour scheme id (see PAINTS). */
   paint: string;
   showLog: boolean;
@@ -74,6 +80,10 @@ interface AppState {
   recordMission: (id: string, score: number, stars: number) => boolean;
   setPaint: (id: string) => void;
   setDifficulty: (d: Difficulty) => void;
+  addCredits: (n: number) => void;
+  /** Buys the next level; false if maxed or too expensive. */
+  buyUpgrade: (id: UpgradeId) => boolean;
+  setPilotName: (name: string) => void;
   setActiveGame: (id: string | null) => void;
   setActiveEmbed: (e: { title: string; url: string } | null) => void;
   notify: (text: string) => void;
@@ -106,6 +116,9 @@ interface Saved {
   paint: string;
   missions: Record<string, MissionResult>;
   difficulty: Difficulty;
+  credits: number;
+  upgrades: UpgradeLevels;
+  pilotName: string;
 }
 function loadProgress(): Partial<Saved> {
   try {
@@ -144,6 +157,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   photoTaken: saved.photoTaken ?? false,
   missions: saved.missions && typeof saved.missions === 'object' ? saved.missions : {},
   difficulty: saved.difficulty === 'easy' || saved.difficulty === 'hard' ? saved.difficulty : 'normal',
+  credits: typeof saved.credits === 'number' && saved.credits >= 0 ? Math.floor(saved.credits) : 0,
+  upgrades: Object.fromEntries(
+    UPGRADES.map((u) => {
+      const lvl = Number(saved.upgrades?.[u.id]) || 0;
+      return [u.id, Math.max(0, Math.min(MAX_LEVEL, Math.floor(lvl)))];
+    }),
+  ) as UpgradeLevels,
+  pilotName: typeof saved.pilotName === 'string' ? saved.pilotName.slice(0, 16) : '',
   paint: saved.paint ?? 'standard',
   showLog: false,
   photoMode: false,
@@ -199,6 +220,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   setPaint: (paint) => set({ paint }),
   setDifficulty: (difficulty) => set({ difficulty }),
+  addCredits: (n) => set({ credits: get().credits + Math.max(0, Math.round(n)) }),
+  buyUpgrade: (id) => {
+    const spec = UPGRADES.find((u) => u.id === id);
+    const lvl = get().upgrades[id] ?? 0;
+    if (!spec || lvl >= MAX_LEVEL) return false;
+    const cost = spec.costs[lvl];
+    if (get().credits < cost) return false;
+    set({ credits: get().credits - cost, upgrades: { ...get().upgrades, [id]: lvl + 1 } });
+    return true;
+  },
+  setPilotName: (pilotName) => set({ pilotName: pilotName.slice(0, 16) }),
   setActiveGame: (activeGame) => set({ activeGame }),
   setActiveEmbed: (activeEmbed) => set({ activeEmbed }),
   notify: (text) => set({ toast: { text, at: Date.now() } }),
@@ -216,7 +248,10 @@ useAppStore.subscribe((s, prev) => {
     s.photoTaken !== prev.photoTaken ||
     s.paint !== prev.paint ||
     s.missions !== prev.missions ||
-    s.difficulty !== prev.difficulty
+    s.difficulty !== prev.difficulty ||
+    s.credits !== prev.credits ||
+    s.upgrades !== prev.upgrades ||
+    s.pilotName !== prev.pilotName
   ) {
     saveProgress({
       fragments: s.fragments,
@@ -230,6 +265,9 @@ useAppStore.subscribe((s, prev) => {
       paint: s.paint,
       missions: s.missions,
       difficulty: s.difficulty,
+      credits: s.credits,
+      upgrades: s.upgrades,
+      pilotName: s.pilotName,
     });
   }
 });

@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from .builds import BuildError, extract_build, remove_build
-from .models import Demo, Game
+from .models import Demo, Game, LeaderboardEntry
 
 
 @admin.register(Game)
@@ -78,3 +78,24 @@ class DemoAdmin(admin.ModelAdmin):
     @admin.display(description="Model")
     def model_display(self, obj: Demo):
         return obj.resolved_model if obj.kind != Demo.Kind.EMBED else "external"
+
+
+@admin.register(LeaderboardEntry)
+class LeaderboardEntryAdmin(admin.ModelAdmin):
+    list_display = ("name", "score", "mission", "difficulty", "wave", "won", "seconds", "created", "hidden")
+    list_editable = ("hidden",)
+    list_filter = ("mission", "difficulty", "hidden", "won")
+    search_fields = ("name", "visitor")
+    readonly_fields = ("mission", "difficulty", "name", "score", "wave", "seconds", "won", "visitor", "created")
+    actions = ("hide", "unhide")
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.action(description="Hide from the site")
+    def hide(self, request, queryset):
+        self.message_user(request, f"Hid {queryset.update(hidden=True)} entries.", messages.SUCCESS)
+
+    @admin.action(description="Show on the site again")
+    def unhide(self, request, queryset):
+        self.message_user(request, f"Restored {queryset.update(hidden=False)} entries.", messages.SUCCESS)

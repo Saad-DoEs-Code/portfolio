@@ -10,11 +10,13 @@ import {
   missionById,
   resultKey,
   starsFor,
+  survivalStars,
   type Difficulty,
   type DifficultySpec,
   type EnemyType,
 } from '@/data/missions';
 import { useAppStore } from './useAppStore';
+import { creditsFor, shipStats } from '@/data/upgrades';
 import { shipState, input, trialState, worldPositions } from './shipState';
 import { audio } from '@/audio/AudioEngine';
 
@@ -71,7 +73,14 @@ const v = () => new THREE.Vector3();
 export const combat = {
   active: false,
   missionId: 'hold-the-line',
+  mode: 'defend' as 'defend' | 'survival',
   difficulty: 'normal' as Difficulty,
+  /** Ship numbers for this run, from the hangar upgrades. */
+  maxHull: PLAYER_HULL,
+  maxShield: PLAYER_SHIELD,
+  regen: 1,
+  fireInterval: 0.15,
+  laserDamage: 1,
   /** Tuning for the current run. */
   tune: DIFFICULTIES.normal as DifficultySpec,
   /** Seconds since the arena opened. */
@@ -93,6 +102,9 @@ export const combat = {
   lastKill: -99,
   kills: 0,
   wave: 0,
+  /** Waves fully cleared this run. */
+  cleared: 0,
+  /** Infinity in survival. */
   totalWaves: 1,
   queue: [] as { type: EnemyType; at: number }[],
   waveState: 'countdown' as 'countdown' | 'fighting' | 'break' | 'over',
@@ -117,7 +129,12 @@ export function say(text: string, seconds = 2.2, big = false) {
 
 export type ArenaStatus = 'idle' | 'countdown' | 'playing' | 'won' | 'lost';
 export interface ArenaResult {
+  missionId: string;
+  mode: 'defend' | 'survival';
   won: boolean;
+  /** Credits paid for this run. */
+  credits: number;
+  cleared: number;
   base: number;
   beaconBonus: number;
   hullBonus: number;
@@ -226,15 +243,22 @@ function resetCombat(missionId: string) {
   const mission = missionById(missionId);
   combat.difficulty = useAppStore.getState().difficulty;
   combat.tune = DIFFICULTIES[combat.difficulty];
+  const stats = shipStats(useAppStore.getState().upgrades);
+  combat.maxHull = stats.maxHull;
+  combat.maxShield = stats.maxShield;
+  combat.regen = stats.regen;
+  combat.fireInterval = stats.fireInterval;
+  combat.laserDamage = stats.laserDamage;
   combat.active = true;
   combat.missionId = mission.id;
+  combat.mode = mission.mode;
   combat.t = 0;
   combat.enemies.forEach((e) => (e.alive = false));
   combat.bolts.forEach((b) => (b.life = 0));
   combat.lasers.forEach((l) => (l.life = 0));
   combat.blasts.forEach((b) => (b.live = false));
-  combat.hull = PLAYER_HULL;
-  combat.shield = PLAYER_SHIELD;
+  combat.hull = combat.maxHull;
+  combat.shield = combat.maxShield;
   combat.beacon = BEACON_HP;
   combat.lastHit = -99;
   combat.hitFlash = 0;
@@ -243,7 +267,8 @@ function resetCombat(missionId: string) {
   combat.lastKill = -99;
   combat.kills = 0;
   combat.wave = 0;
-  combat.totalWaves = mission.waves.length;
+  combat.cleared = 0;
+  combat.totalWaves = mission.mode === 'survival' ? Infinity : mission.waves.length;
   combat.queue = [];
   combat.waveState = 'countdown';
   combat.breakUntil = 0;
@@ -265,18 +290,26 @@ export function finishRun(won: boolean) {
   combat.queue = [];
   const beacon = Math.max(0, Math.round(combat.beacon));
   const hull = Math.max(0, Math.round(combat.hull));
-  const beaconBonus = won ? Math.round(beacon * 10 * combat.tune.score) : 0;
-  const hullBonus = won ? Math.round(hull * 5 * combat.tune.score) : 0;
+  const survival = combat.mode === 'survival';
+  const beaconBonus = won && !survival ? Math.round(beacon * 10 * combat.tune.score) : 0;
+  // Hull bonus is measured against the base hull, so plating upgrades don't inflate it.
+  const hullBonus = won && !survival ? Math.round(Math.min(hull, PLAYER_HULL) * 5 * combat.tune.score) : 0;
   const score = combat.score + beaconBonus + hullBonus;
-  const stars = starsFor(won, beacon, hull);
+  const stars = survival ? survivalStars(combat.cleared) : starsFor(won, beacon, Math.min(hull, PLAYER_HULL));
+  const credits = creditsFor(score);
   const app = useAppStore.getState();
+  app.addCredits(credits);
   const key = resultKey(combat.missionId, combat.difficulty);
   const isBest = app.recordMission(key, score, stars);
   const best = useAppStore.getState().missions[key]?.best ?? score;
   useArena.setState({
     status: won ? 'won' : 'lost',
     result: {
+      missionId: combat.missionId,
+      mode: combat.mode,
       won,
+      credits,
+      cleared: combat.cleared,
       base: combat.score,
       beaconBonus,
       hullBonus,
@@ -290,7 +323,7 @@ export function finishRun(won: boolean) {
       seconds: Math.max(0, combat.t - COUNTDOWN),
     },
   });
-  if (won) audio.playArtifact();
+  if (won || stars > 0) audio.playArtifact();
 }
 
 /* ------------------------------------------- Weapons ------------------------------------------- */

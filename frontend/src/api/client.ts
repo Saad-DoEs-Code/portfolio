@@ -108,3 +108,51 @@ export async function postStream(path: string, body: unknown, handlers: StreamHa
     }
   }
 }
+
+/* ------------------------------------------- Leaderboard ------------------------------------------- */
+
+export interface LeaderboardEntry {
+  id: number;
+  name: string;
+  score: number;
+  wave: number;
+  won: boolean;
+  date: string;
+}
+
+async function readError(res: Response) {
+  try {
+    const data = await res.json();
+    if (data && typeof data.error === 'string') return data.error;
+  } catch {
+    /* not JSON */
+  }
+  return `Leaderboard unavailable (${res.status})`;
+}
+
+export async function fetchLeaderboard(mission: string, difficulty: string, signal?: AbortSignal): Promise<LeaderboardEntry[]> {
+  const q = new URLSearchParams({ mission, difficulty });
+  const res = await fetch(apiUrl(`/api/leaderboard/?${q}`), { signal });
+  if (!res.ok) throw new Error(await readError(res));
+  return ((await res.json()) as { entries: LeaderboardEntry[] }).entries;
+}
+
+export interface ScoreSubmission {
+  mission: string;
+  difficulty: string;
+  name: string;
+  score: number;
+  wave: number;
+  seconds: number;
+  won: boolean;
+}
+
+export async function submitScore(body: ScoreSubmission): Promise<{ id: number; rank: number; entries: LeaderboardEntry[] }> {
+  const res = await fetch(apiUrl('/api/leaderboard/'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json();
+}

@@ -149,3 +149,38 @@ class Demo(models.Model):
     @property
     def resolved_rate_limit(self) -> int:
         return self.rate_limit_per_hour or settings.DEMO_RATE_LIMIT_PER_HOUR
+
+
+class LeaderboardEntry(models.Model):
+    """One submitted score from a Bastion mission. Scores come from the visitor's browser, so they are
+    sanity-checked on the way in and can be hidden here if something looks wrong."""
+
+    class Mission(models.TextChoices):
+        HOLD_THE_LINE = "hold-the-line", "Hold the Line"
+        SURVIVAL = "survival", "Endless Survival"
+
+    class Difficulty(models.TextChoices):
+        EASY = "easy", "Easy"
+        NORMAL = "normal", "Normal"
+        HARD = "hard", "Hard"
+
+    mission = models.CharField(max_length=32, choices=Mission.choices)
+    difficulty = models.CharField(max_length=8, choices=Difficulty.choices)
+    name = models.CharField("Pilot name", max_length=16)
+    score = models.PositiveIntegerField()
+    wave = models.PositiveSmallIntegerField(default=1)
+    seconds = models.PositiveIntegerField("Run length (s)", default=0)
+    won = models.BooleanField(default=False)
+    hidden = models.BooleanField(default=False, help_text="Hidden entries never show on the site.")
+    # A salted hash, only for spotting one visitor flooding the board; the address itself is never stored.
+    visitor = models.CharField(max_length=16, blank=True, editable=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-score", "created")
+        indexes = [models.Index(fields=("mission", "difficulty", "hidden", "-score"))]
+        verbose_name = "leaderboard entry"
+        verbose_name_plural = "leaderboard"
+
+    def __str__(self) -> str:
+        return f"{self.name} · {self.score} ({self.get_mission_display()}, {self.get_difficulty_display()})"
