@@ -7,6 +7,8 @@ import { WarpStreaks } from './WarpStreaks';
 import { Comet } from './Comet';
 import { input, shipState, worldPositions, cometState, photoCam } from '@/store/shipState';
 import { TimeTrial } from './TimeTrial';
+import { Arena } from './arena/Arena';
+import { useArena, combat } from '@/store/arenaState';
 import { PhotoCapture } from './PhotoCapture';
 import { Nebula } from './Nebula';
 import { Starfield } from './Starfield';
@@ -47,6 +49,7 @@ function Effects() {
 export function Scene() {
   const quality = useAppStore((s) => s.quality);
   const worlds = useVisibleWorlds();
+  const inArena = useArena((st) => st.inArena);
   useEffect(() => {
     document.body.dataset.quality = quality;
   }, [quality]);
@@ -124,6 +127,7 @@ export function Scene() {
             w.__store = useAppStore;
             w.__worlds = worldPositions;
             w.__comet = cometState;
+            Object.assign(w, { __arena: useArena, __combat: combat });
           }
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
@@ -139,14 +143,20 @@ export function Scene() {
         <Suspense fallback={null}>
           {on('nebula') && <Nebula />}
           {on('stars') && <Starfield />}
-          {on('sun') && <Sun />}
-          {on('orbits') && <Orbits />}
-          {worlds.map((w) =>
-            w.kind === 'station' ? (on('station') ? <Station key={w.id} world={w} /> : null) : on('planets') ? <Planet key={w.id} world={w} /> : null,
+          {inArena ? (
+            <Arena />
+          ) : (
+            <>
+              {on('sun') && <Sun />}
+              {on('orbits') && <Orbits />}
+              {worlds.map((w) =>
+                w.kind === 'station' ? (on('station') ? <Station key={w.id} world={w} /> : null) : on('planets') ? <Planet key={w.id} world={w} /> : null,
+              )}
+              {on('asteroids') && <Asteroids />}
+              {on('comet') && <Comet />}
+              <TimeTrial />
+            </>
           )}
-          {on('asteroids') && <Asteroids />}
-          {on('comet') && <Comet />}
-          <TimeTrial />
           <PhotoCapture />
           {on('ship') && <Ship />}
           {on('ship') && <WarpStreaks />}

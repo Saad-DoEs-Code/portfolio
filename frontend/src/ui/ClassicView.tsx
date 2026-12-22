@@ -11,7 +11,8 @@ import { SkillsSection } from './sections/SkillsSection';
 import { ExperienceSection } from './sections/ExperienceSection';
 import { ArcadeSection } from './sections/ArcadeSection';
 
-const BODIES: Record<SectionId, () => JSX.Element> = {
+/** Missions need the 3D view, so the plain page leaves Bastion out. */
+const BODIES: Partial<Record<SectionId, () => JSX.Element>> = {
   about: AboutSection,
   projects: ProjectsSection,
   skills: SkillsSection,
@@ -37,7 +38,7 @@ export function canUseWebGL(): boolean {
  */
 export function ClassicView({ reason }: { reason: string }) {
   const profile = useContent((s) => s.profile);
-  const visible = useVisibleWorlds();
+  const visible = useVisibleWorlds().filter((w) => BODIES[w.id]);
   const [id, setId] = useState<SectionId>(() => sectionFromHash() ?? 'about');
   const world = visible.find((w) => w.id === id) ?? visible[0];
 
@@ -51,7 +52,7 @@ export function ClassicView({ reason }: { reason: string }) {
     };
   }, []);
 
-  const Body = BODIES[world.id];
+  const Body = BODIES[world.id] ?? AboutSection;
   return (
     <div className="classic">
       <header className="classic-head">

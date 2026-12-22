@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { shipState, input, photoCam } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 import { layoutState, motion } from '@/store/layoutState';
+import { combat } from '@/store/arenaState';
 
 const FWD = new THREE.Vector3(0, 0, -1);
 const offsetTarget = new THREE.Vector3();
@@ -70,7 +71,9 @@ export function CameraRig() {
     const warp = shipState.warping ? Math.sin(Math.min(1, shipState.warpT) * Math.PI) : 0;
     // Portrait screens see little sideways: step back so the world fits beside the ship.
     const narrow = Math.min(1.45, Math.max(1, Math.sqrt(state.size.height / Math.max(1, state.size.width))));
-    if (docked) offsetTarget.set(0, 2.6, 11.5).multiplyScalar(narrow);
+    // Ship destroyed in the arena: pull back and look down on the field.
+    if (combat.active && combat.shipDown) offsetTarget.set(0, 9, 26);
+    else if (docked) offsetTarget.set(0, 2.6, 11.5).multiplyScalar(narrow);
     else if (orbiting) offsetTarget.set(0, 3.4, 14).multiplyScalar(narrow);
     else if (shipState.warping) offsetTarget.set(0, 2.2, 8.5 + warp * 4);
     else offsetTarget.set(0, 2.1 + shipState.throttle * 0.4, 7.8 + Math.min(shipState.speed, 60) * 0.045 + shipState.warpCharge * 1.5);

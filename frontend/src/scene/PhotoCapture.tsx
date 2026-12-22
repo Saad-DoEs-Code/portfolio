@@ -19,7 +19,7 @@ export function capturePhoto(stamp: string): Promise<Blob | null> {
       ctx.drawImage(gl, 0, 0);
       // A small credit in the corner, so a shared picture says where it came from.
       const size = Math.max(12, Math.round(out.width / 90));
-      ctx.font = `500 ${size}px "JetBrains Mono", ui-monospace, monospace`;
+      ctx.font = `500 ${size}px "IBM Plex Mono", ui-monospace, monospace`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
       ctx.fillStyle = 'rgba(0,0,0,0.45)';

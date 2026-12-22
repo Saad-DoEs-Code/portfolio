@@ -5,6 +5,7 @@ import { worlds, SUN, comet, type World } from '@/data/portfolio';
 import { useAppStore } from '@/store/useAppStore';
 import { shipState, input, worldPositions, cometState, trialState } from '@/store/shipState';
 import { paintById } from '@/store/progress';
+import { combat, arenaFire } from '@/store/arenaState';
 import { useContent } from '@/store/useContent';
 import { audio } from '@/audio/AudioEngine';
 import { motion } from '@/store/layoutState';
@@ -110,6 +111,8 @@ export function Ship() {
 
   /** Resolve the ship against the sun, every world and the asteroid belts. */
   const collide = (pos: THREE.Vector3, vel: THREE.Vector3, t: number, ignoreId: string | null, withAsteroids = true) => {
+    // In the arena the system's bodies are not there; the arena resolves its own collisions.
+    if (combat.active) return 0;
     let impact = collideSphere(pos, vel, ORIGIN, SUN.radius + SHIP_RADIUS + 0.5, 0.5);
     for (const w of worlds) {
       if (w.id === ignoreId) continue;
@@ -172,6 +175,12 @@ export function Ship() {
 
   /** Charge the warp drive while Shift (or the touch button) is held on an aimed world. */
   const updateWarp = (pos: THREE.Vector3, fwd: THREE.Vector3, targetId: string | null, dt: number) => {
+    if (combat.active) {
+      shipState.aimedWorld = null;
+      shipState.warpCharge = 0;
+      audio.setWarpCharge(0);
+      return;
+    }
     const aimed = findAimedWorld(pos, fwd, targetId);
     shipState.aimedWorld = aimed;
     const holding = (input.boost || input.warp) && aimed !== null;
@@ -192,7 +201,7 @@ export function Ship() {
   /** Flying close to the comet nucleus counts as catching it. */
   const checkComet = (pos: THREE.Vector3) => {
     const s = useAppStore.getState();
-    if (s.cometCaught || !cometState.mounted || shipState.warping) return;
+    if (s.cometCaught || !cometState.mounted || shipState.warping || combat.active) return;
     if (pos.distanceTo(cometState.position) < comet.catchRadius) {
       s.catchComet();
       s.addScore(100);
@@ -203,6 +212,7 @@ export function Ship() {
 
   /** Soft rising tone as a world fills the screen, once per approach. */
   const flybys = (pos: THREE.Vector3) => {
+    if (combat.active) return;
     for (const w of worlds) {
       const wp = worldPositions.get(w.id);
       if (!wp) continue;
@@ -235,8 +245,9 @@ export function Ship() {
 
     const active = s.phase === 'flying' || s.phase === 'orbiting' || s.phase === 'docked';
 
-    // Photo mode: the ship holds still for its portrait; drags move the camera instead.
-    if (s.photoMode) {
+    // Photo mode holds the ship still for its portrait; a destroyed ship in the arena stays down.
+    if (s.photoMode || (combat.active && combat.shipDown)) {
+      if (group.current) group.current.visible = !combat.shipDown || !combat.active;
       vel.set(0, 0, 0);
       shipState.speed = 0;
       shipState.boosting = false;
@@ -450,7 +461,7 @@ export function Ship() {
       updateWarp(pos, fwd, null, dt);
 
       // Orbital capture: get close to a world while flying toward it and it pulls you into orbit.
-      if (t > immuneUntil.current && !shipState.warping && !trialState.running) {
+      if (t > immuneUntil.current && !shipState.warping && !trialState.running && !combat.active) {
         for (const w of worlds) {
           const wp = worldPositions.get(w.id);
           if (!wp) continue;
@@ -472,13 +483,21 @@ export function Ship() {
       lastShot.current = t;
       shotSide.current *= -1;
       const muzzle = tmpB.set(0.8 * shotSide.current, -0.05, -0.2).applyQuaternion(q).add(pos);
-      spawnLaser(muzzle, q, vel);
-      audio.playLaser();
+      if (combat.active) {
+        if (!combat.ended) {
+          arenaFire(muzzle, q, vel);
+          audio.playLaser();
+        }
+      } else {
+        spawnLaser(muzzle, q, vel);
+        audio.playLaser();
+      }
     }
 
     // Apply to scene graph
     const g = group.current;
     if (g) {
+      g.visible = true;
       g.position.copy(pos);
       g.quaternion.copy(q);
     }

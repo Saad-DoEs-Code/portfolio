@@ -3,6 +3,12 @@ import { create } from 'zustand';
 import type { SectionId, World } from '@/data/portfolio';
 import { useContent } from './useContent';
 
+export interface MissionResult {
+  best: number;
+  stars: number;
+  clears: number;
+}
+
 /** orbiting: captured by a world and circling it; docked: the datapad is open. */
 export type Phase = 'loading' | 'ready' | 'flying' | 'orbiting' | 'docked';
 export type Quality = 'low' | 'high';
@@ -31,6 +37,8 @@ interface AppState {
   /** Best ring-trial time in seconds, or null before the first finish. */
   trialBest: number | null;
   photoTaken: boolean;
+  /** Best result per Bastion mission. */
+  missions: Record<string, MissionResult>;
   /** Ship colour scheme id (see PAINTS). */
   paint: string;
   showLog: boolean;
@@ -60,6 +68,8 @@ interface AppState {
   setPhotoMode: (v: boolean) => void;
   recordTrial: (seconds: number) => boolean;
   markPhotoTaken: () => void;
+  /** Store a finished run; returns true if it beat the previous best score. */
+  recordMission: (id: string, score: number, stars: number) => boolean;
   setPaint: (id: string) => void;
   setActiveGame: (id: string | null) => void;
   setActiveEmbed: (e: { title: string; url: string } | null) => void;
@@ -91,6 +101,7 @@ interface Saved {
   trialBest: number | null;
   photoTaken: boolean;
   paint: string;
+  missions: Record<string, MissionResult>;
 }
 function loadProgress(): Partial<Saved> {
   try {
@@ -127,6 +138,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   visited: Array.isArray(saved.visited) ? saved.visited : [],
   trialBest: typeof saved.trialBest === 'number' ? saved.trialBest : null,
   photoTaken: saved.photoTaken ?? false,
+  missions: saved.missions && typeof saved.missions === 'object' ? saved.missions : {},
   paint: saved.paint ?? 'standard',
   showLog: false,
   photoMode: false,
@@ -165,6 +177,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     return isBest;
   },
   markPhotoTaken: () => set({ photoTaken: true }),
+  recordMission: (id, score, stars) => {
+    const prev = get().missions[id];
+    const isBest = !prev || score > prev.best;
+    set({
+      missions: {
+        ...get().missions,
+        [id]: {
+          best: Math.max(prev?.best ?? 0, score),
+          stars: Math.max(prev?.stars ?? 0, stars),
+          clears: (prev?.clears ?? 0) + (stars > 0 ? 1 : 0),
+        },
+      },
+    });
+    return isBest;
+  },
   setPaint: (paint) => set({ paint }),
   setActiveGame: (activeGame) => set({ activeGame }),
   setActiveEmbed: (activeEmbed) => set({ activeEmbed }),
@@ -181,7 +208,8 @@ useAppStore.subscribe((s, prev) => {
     s.visited !== prev.visited ||
     s.trialBest !== prev.trialBest ||
     s.photoTaken !== prev.photoTaken ||
-    s.paint !== prev.paint
+    s.paint !== prev.paint ||
+    s.missions !== prev.missions
   ) {
     saveProgress({
       fragments: s.fragments,
@@ -193,6 +221,7 @@ useAppStore.subscribe((s, prev) => {
       trialBest: s.trialBest,
       photoTaken: s.photoTaken,
       paint: s.paint,
+      missions: s.missions,
     });
   }
 });

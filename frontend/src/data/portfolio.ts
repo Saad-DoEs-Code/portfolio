@@ -6,7 +6,7 @@
  * swap the static export for a fetch and keep the types.
  */
 
-export type SectionId = 'about' | 'projects' | 'skills' | 'experience' | 'arcade' | 'lab' | 'vault';
+export type SectionId = 'about' | 'projects' | 'skills' | 'experience' | 'arcade' | 'lab' | 'bastion' | 'vault';
 
 export type WorldKind = 'terra' | 'gas' | 'lava' | 'ice' | 'station';
 
@@ -305,6 +305,23 @@ export const worlds: World[] = [
     moons: 2,
     seed: 3.2,
     note: 440.0,
+  },
+  {
+    id: 'bastion',
+    name: 'Bastion',
+    label: 'Missions',
+    tagline: 'A fortified moon. Pick a mission and fight.',
+    kind: 'lava',
+    orbitRadius: 108,
+    orbitSpeed: 0.009,
+    startAngle: 0.9,
+    radius: 2.3,
+    tilt: 0.2,
+    spin: 0.06,
+    colors: { a: '#1a1216', b: '#8f2d2d', c: '#ffb347', atmosphere: '#ff5d5d' },
+    rings: { inner: 3.4, outer: 4.6, color: '#6b5a5a' },
+    seed: 13.7,
+    note: 261.63,
   },
   {
     id: 'vault',

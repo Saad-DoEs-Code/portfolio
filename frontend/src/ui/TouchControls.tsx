@@ -100,7 +100,7 @@ function HoldButton({ className, label, onChange }: { className?: string; label:
   );
 }
 
-export function TouchControls({ canWarp }: { canWarp: boolean }) {
+export function TouchControls({ canWarp, showHint = true }: { canWarp: boolean; showHint?: boolean }) {
   const [hint, setHint] = useState(() => {
     try {
       return !localStorage.getItem(HINT_KEY);
@@ -131,7 +131,7 @@ export function TouchControls({ canWarp }: { canWarp: boolean }) {
   return (
     <div className="touch-controls">
       <Joystick onFirstUse={dismissHint} />
-      {hint && (
+      {hint && showHint && (
         <div className="touch-hint" onClick={dismissHint}>
           <b>Stick</b> to fly · <b>second finger</b> anywhere to look · <b>tap a world</b> for autopilot
         </div>

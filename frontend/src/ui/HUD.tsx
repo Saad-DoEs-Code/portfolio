@@ -6,6 +6,8 @@ import { TouchControls } from './TouchControls';
 import { audio } from '@/audio/AudioEngine';
 import { useInstruments, MiniMap, Compass, Readouts, WarpIndicator } from './Instruments';
 import { PhotoBar } from './PhotoBar';
+import { ArenaHUD } from './ArenaHUD';
+import { useArena } from '@/store/arenaState';
 import { trialState } from '@/store/shipState';
 import { formatTime } from '@/scene/TimeTrial';
 import { BADGES } from '@/store/progress';
@@ -45,6 +47,7 @@ export function HUD() {
   const photoMode = useAppStore((s) => s.photoMode);
   const badgeCount = useAppStore((s) => BADGES.filter((b) => b.earned(s)).length);
   const trialBest = useAppStore((s) => s.trialBest);
+  const inArena = useArena((s) => s.inArena);
   const visible = useVisibleWorlds();
   const { setTarget, setHovered, toggleMuted, setQuality, setShowHelp, setShowLog, setPhotoMode } = useAppStore();
   const [toastVisible, setToastVisible] = useState(false);
@@ -59,6 +62,7 @@ export function HUD() {
   if (phase === 'loading' || phase === 'ready') return null;
 
   const toastEl = toast && toastVisible && <div className="toast" key={toast.at}>{toast.text}</div>;
+  if (inArena) return <ArenaHUD />;
   if (photoMode) {
     return (
       <div className="hud photo">

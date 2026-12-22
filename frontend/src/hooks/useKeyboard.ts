@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { input, trialState } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
+import { useArena } from '@/store/arenaState';
 
 const held = new Set<string>();
 
@@ -22,8 +23,11 @@ export function useKeyboard() {
     const down = (e: KeyboardEvent) => {
       if (isTyping(e)) return;
       const s = useAppStore.getState();
+      const arena = useArena.getState();
+      if (arena.inArena && (e.code === 'KeyL' || e.code === 'KeyP')) return;
       if (e.code === 'Escape') {
-        if (s.photoMode) s.setPhotoMode(false);
+        if (arena.inArena) arena.leave();
+        else if (s.photoMode) s.setPhotoMode(false);
         else if (s.showLog) s.setShowLog(false);
         else if (s.activeGame) s.setActiveGame(null);
         else if (s.activeEmbed) s.setActiveEmbed(null);

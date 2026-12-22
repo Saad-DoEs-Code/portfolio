@@ -32,6 +32,12 @@ export const BADGES: Badge[] = [
   { id: 'core', name: 'Golden core', hint: 'Something golden hides in the inner belt.', earned: (s) => s.artifactFound },
   { id: 'comet', name: 'Comet chaser', hint: 'Fly close to the comet when it swings by.', earned: (s) => s.cometCaught },
   { id: 'runner', name: 'Ring runner', hint: 'Finish the ring trial. The gold gate is just ahead of the launch point.', earned: (s) => s.trialBest !== null },
+  {
+    id: 'defender',
+    name: 'Defender',
+    hint: 'Dock at Bastion and clear the Hold the Line mission.',
+    earned: (s) => (s.missions['hold-the-line']?.stars ?? 0) > 0,
+  },
   { id: 'photographer', name: 'Photographer', hint: 'Save a picture in photo mode.', earned: (s) => s.photoTaken },
 ];
 
@@ -52,6 +58,15 @@ export const PAINTS: Paint[] = [
   { id: 'standard', name: 'Standard', hull: '#8e86c7', wing: '#6f5fd6', glow: '#4ff2ff', unlock: '', unlocked: () => true },
   { id: 'aurora', name: 'Aurora', hull: '#5fbfa8', wing: '#1f9c83', glow: '#7dffb2', unlock: 'Earn Surveyor', unlocked: surveyDone },
   { id: 'ember', name: 'Ember', hull: '#b9785f', wing: '#c2452d', glow: '#ffb347', unlock: 'Earn Ring runner', unlocked: (s) => s.trialBest !== null },
+  {
+    id: 'crimson',
+    name: 'Crimson',
+    hull: '#a8747c',
+    wing: '#8f1f33',
+    glow: '#ff5d6d',
+    unlock: '3 stars on Hold the Line',
+    unlocked: (s) => (s.missions['hold-the-line']?.stars ?? 0) >= 3,
+  },
   { id: 'gold', name: 'Gold', hull: '#d8c38a', wing: '#c99a2e', glow: '#ffe08a', unlock: 'Earn every badge', unlocked: (s) => earnedBadges(s).length === BADGES.length },
 ];
 

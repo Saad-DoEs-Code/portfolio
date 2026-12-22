@@ -11,6 +11,7 @@ import { ProjectsSection } from './sections/ProjectsSection';
 import { SkillsSection } from './sections/SkillsSection';
 import { ExperienceSection } from './sections/ExperienceSection';
 import { ArcadeSection } from './sections/ArcadeSection';
+import { BastionSection } from './sections/BastionSection';
 
 type Snap = 'peek' | 'half' | 'full';
 const ORDER: Snap[] = ['peek', 'half', 'full'];
@@ -148,6 +149,7 @@ export function SectionPanel() {
     experience: <ExperienceSection />,
     arcade: <ArcadeSection />,
     lab: <LabSection />,
+    bastion: <BastionSection />,
     vault: <SideProjectsSection />,
   }[world.id];
 

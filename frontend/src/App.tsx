@@ -5,6 +5,7 @@ import { HUD } from '@/ui/HUD';
 import { SectionPanel } from '@/ui/SectionPanel';
 import { GamePlayer } from '@/ui/GamePlayer';
 import { ShipLogLayer } from '@/ui/ShipLog';
+import { ArenaFade } from '@/ui/ArenaHUD';
 import { ClassicView, canUseWebGL } from '@/ui/ClassicView';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { useHistorySync } from '@/hooks/useHistorySync';
@@ -59,6 +60,7 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
       <HUD />
       <SectionPanel />
       <ShipLogLayer />
+      <ArenaFade />
       <GamePlayer />
       <LaunchScreen />
     </>
