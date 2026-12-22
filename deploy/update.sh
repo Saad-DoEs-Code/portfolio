@@ -10,7 +10,8 @@ if [[ $EUID -ne 0 ]]; then echo "Run with sudo." >&2; exit 1; fi
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_USER=portfolio
-as_app() { sudo -u "$APP_USER" -H bash -c "umask 007; cd '$APP_DIR' && $1"; }
+# runuser (util-linux) instead of sudo: it exists on every Ubuntu and doesn't depend on sudo vs sudo-rs options.
+as_app() { runuser -u "$APP_USER" -- env HOME="$APP_DIR" bash -c "umask 007; cd '$APP_DIR' && $1"; }
 
 echo "==> Backing up before the update"
 bash "$APP_DIR/deploy/backup.sh"

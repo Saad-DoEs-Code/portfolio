@@ -121,7 +121,8 @@ chown -R "$APP_USER":www-data "$APP_DIR"
 chmod -R g+rX,o-rwx "$APP_DIR"
 d="$(dirname "$APP_DIR")"
 while [[ "$d" != "/" ]]; do chmod o+x "$d" 2>/dev/null || true; d="$(dirname "$d")"; done
-as_app() { sudo -u "$APP_USER" -H bash -c "umask 007; cd '$APP_DIR' && $1"; }
+# runuser (util-linux) instead of sudo: it exists on every Ubuntu and doesn't depend on sudo vs sudo-rs options.
+as_app() { runuser -u "$APP_USER" -- env HOME="$APP_DIR" bash -c "umask 007; cd '$APP_DIR' && $1"; }
 
 echo "==> Back-end environment"
 ENV_FILE="$APP_DIR/backend/.env"
@@ -217,5 +218,5 @@ Admin:  https://$DOMAIN/$ADMIN_PATH_NOW
 Next:
   1. Add your Groq key:   sudo nano $ENV_FILE    then   sudo systemctl restart portfolio
   2. Bring your local content across, or create an admin:
-     sudo -u $APP_USER -H $APP_DIR/backend/.venv/bin/python $APP_DIR/backend/manage.py createsuperuser
+     sudo -u $APP_USER $APP_DIR/backend/.venv/bin/python $APP_DIR/backend/manage.py createsuperuser
 EOF
