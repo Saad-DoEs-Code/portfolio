@@ -1,5 +1,6 @@
 import { useAppStore } from './useAppStore';
 import { useContent } from './useContent';
+import { resultKey, type Difficulty } from '@/data/missions';
 
 type AppSnapshot = ReturnType<typeof useAppStore.getState>;
 
@@ -10,6 +11,11 @@ export function surveyWorlds() {
 
 export function surveyDone(s: AppSnapshot) {
   return surveyWorlds().every((w) => s.visited.includes(w.id));
+}
+
+/** Best stars on a mission across the given difficulties. */
+export function missionStars(s: AppSnapshot, missionId: string, levels: Difficulty[] = ['easy', 'normal', 'hard']) {
+  return Math.max(0, ...levels.map((d) => s.missions[resultKey(missionId, d)]?.stars ?? 0));
 }
 
 export interface Badge {
@@ -36,7 +42,7 @@ export const BADGES: Badge[] = [
     id: 'defender',
     name: 'Defender',
     hint: 'Dock at Bastion and clear the Hold the Line mission.',
-    earned: (s) => (s.missions['hold-the-line']?.stars ?? 0) > 0,
+    earned: (s) => missionStars(s, 'hold-the-line') > 0,
   },
   { id: 'photographer', name: 'Photographer', hint: 'Save a picture in photo mode.', earned: (s) => s.photoTaken },
 ];
@@ -64,8 +70,8 @@ export const PAINTS: Paint[] = [
     hull: '#a8747c',
     wing: '#8f1f33',
     glow: '#ff5d6d',
-    unlock: '3 stars on Hold the Line',
-    unlocked: (s) => (s.missions['hold-the-line']?.stars ?? 0) >= 3,
+    unlock: '3 stars on Hold the Line (Normal or Hard)',
+    unlocked: (s) => missionStars(s, 'hold-the-line', ['normal', 'hard']) >= 3,
   },
   { id: 'gold', name: 'Gold', hull: '#d8c38a', wing: '#c99a2e', glow: '#ffe08a', unlock: 'Earn every badge', unlocked: (s) => earnedBadges(s).length === BADGES.length },
 ];

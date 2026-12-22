@@ -6,8 +6,12 @@ import {
   ENEMIES,
   PLAYER_HULL,
   PLAYER_SHIELD,
+  DIFFICULTIES,
   missionById,
+  resultKey,
   starsFor,
+  type Difficulty,
+  type DifficultySpec,
   type EnemyType,
 } from '@/data/missions';
 import { useAppStore } from './useAppStore';
@@ -67,6 +71,9 @@ const v = () => new THREE.Vector3();
 export const combat = {
   active: false,
   missionId: 'hold-the-line',
+  difficulty: 'normal' as Difficulty,
+  /** Tuning for the current run. */
+  tune: DIFFICULTIES.normal as DifficultySpec,
   /** Seconds since the arena opened. */
   t: 0,
   enemies: Array.from({ length: MAX_ENEMIES }, (): Enemy => ({
@@ -118,6 +125,7 @@ export interface ArenaResult {
   stars: number;
   isBest: boolean;
   best: number;
+  difficulty: Difficulty;
   wave: number;
   kills: number;
   seconds: number;
@@ -216,6 +224,8 @@ function placeShip(pos: THREE.Vector3, quat: THREE.Quaternion) {
 
 function resetCombat(missionId: string) {
   const mission = missionById(missionId);
+  combat.difficulty = useAppStore.getState().difficulty;
+  combat.tune = DIFFICULTIES[combat.difficulty];
   combat.active = true;
   combat.missionId = mission.id;
   combat.t = 0;
@@ -255,13 +265,14 @@ export function finishRun(won: boolean) {
   combat.queue = [];
   const beacon = Math.max(0, Math.round(combat.beacon));
   const hull = Math.max(0, Math.round(combat.hull));
-  const beaconBonus = won ? beacon * 10 : 0;
-  const hullBonus = won ? hull * 5 : 0;
+  const beaconBonus = won ? Math.round(beacon * 10 * combat.tune.score) : 0;
+  const hullBonus = won ? Math.round(hull * 5 * combat.tune.score) : 0;
   const score = combat.score + beaconBonus + hullBonus;
   const stars = starsFor(won, beacon, hull);
   const app = useAppStore.getState();
-  const isBest = app.recordMission(combat.missionId, score, stars);
-  const best = useAppStore.getState().missions[combat.missionId]?.best ?? score;
+  const key = resultKey(combat.missionId, combat.difficulty);
+  const isBest = app.recordMission(key, score, stars);
+  const best = useAppStore.getState().missions[key]?.best ?? score;
   useArena.setState({
     status: won ? 'won' : 'lost',
     result: {
@@ -273,6 +284,7 @@ export function finishRun(won: boolean) {
       stars,
       isBest,
       best,
+      difficulty: combat.difficulty,
       wave: combat.wave,
       kills: combat.kills,
       seconds: Math.max(0, combat.t - COUNTDOWN),
@@ -286,14 +298,13 @@ export function finishRun(won: boolean) {
 const FWD = new THREE.Vector3(0, 0, -1);
 const tmpDir = new THREE.Vector3();
 const tmpTo = new THREE.Vector3();
-/** Half-angle of the aim-assist cone, radians. Generous enough for touch, small enough to need aiming. */
-const ASSIST = 0.11;
 
 /** Fire one laser from the muzzle; bends gently toward an enemy close to the crosshair. */
 export function arenaFire(muzzle: THREE.Vector3, quat: THREE.Quaternion, shipVel: THREE.Vector3) {
   const dir = tmpDir.copy(FWD).applyQuaternion(quat);
   let best: Enemy | null = null;
-  let bestAngle = ASSIST;
+  // Half-angle of the aim-assist cone: wider on easier settings.
+  let bestAngle = combat.tune.assist;
   for (const e of combat.enemies) {
     if (!e.alive) continue;
     const to = tmpTo.subVectors(e.pos, muzzle);

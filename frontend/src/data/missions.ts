@@ -74,6 +74,50 @@ export const PLAYER_HULL = 100;
 export const PLAYER_SHIELD = 50;
 export const BEACON_HP = 100;
 
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export interface DifficultySpec {
+  label: string;
+  blurb: string;
+  /** Damage taken by the ship and the beacon. */
+  damage: number;
+  /** Multiplies enemy weapon cooldowns: higher means slower fire. */
+  fireDelay: number;
+  /** Share of each wave's enemies that actually spawn. */
+  count: number;
+  /** Enemy movement speed. */
+  speed: number;
+  bossHp: number;
+  /** Seconds without a hit before the shield recharges, and recharge per second. */
+  regenDelay: number;
+  regenRate: number;
+  /** Aim-assist half-angle, radians. */
+  assist: number;
+  /** Score multiplier, so harder runs rank higher. */
+  score: number;
+}
+
+export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
+  easy: {
+    label: 'Easy',
+    blurb: 'Fewer, slower enemies that hit softly. Strong aim assist.',
+    damage: 0.45, fireDelay: 1.6, count: 0.65, speed: 0.8, bossHp: 60, regenDelay: 1.5, regenRate: 24, assist: 0.17, score: 0.5,
+  },
+  normal: {
+    label: 'Normal',
+    blurb: 'A fair fight for most pilots.',
+    damage: 0.7, fireDelay: 1.25, count: 0.85, speed: 0.92, bossHp: 85, regenDelay: 2, regenRate: 18, assist: 0.14, score: 1,
+  },
+  hard: {
+    label: 'Hard',
+    blurb: 'Full waves, full damage, little help.',
+    damage: 1, fireDelay: 1, count: 1, speed: 1, bossHp: 110, regenDelay: 2.5, regenRate: 14, assist: 0.11, score: 1.5,
+  },
+};
+export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
+/** Where a mission's best result is saved: one record per difficulty. */
+export const resultKey = (missionId: string, d: Difficulty) => `${missionId}:${d}`;
+
 export function starsFor(won: boolean, beacon: number, hull: number) {
   if (!won) return 0;
   if (beacon >= 50 && hull >= 50) return 3;

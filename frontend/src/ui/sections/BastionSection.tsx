@@ -1,4 +1,4 @@
-import { MISSIONS, ENEMIES } from '@/data/missions';
+import { MISSIONS, ENEMIES, DIFFICULTIES, DIFFICULTY_ORDER, resultKey } from '@/data/missions';
 import { useAppStore } from '@/store/useAppStore';
 import { useArena } from '@/store/arenaState';
 import { formatTime } from '@/scene/TimeTrial';
@@ -18,6 +18,8 @@ export function BastionSection() {
   const isTouch = useAppStore((s) => s.isTouch);
   const trialBest = useAppStore((s) => s.trialBest);
   const launch = useArena((s) => s.launch);
+  const difficulty = useAppStore((s) => s.difficulty);
+  const setDifficulty = useAppStore((s) => s.setDifficulty);
 
   return (
     <div className="missions">
@@ -27,13 +29,17 @@ export function BastionSection() {
       </p>
 
       {MISSIONS.map((m) => {
-        const r = results[m.id];
+        const r = results[resultKey(m.id, difficulty)];
         const stars = r?.stars ?? 0;
         return (
           <article key={m.id} className="mission">
             <div className="meta">
               <span>{m.kind}</span>
-              {r && <span style={{ color: 'var(--accent)' }}>best {r.best.toLocaleString()}</span>}
+              {r && (
+                <span style={{ color: 'var(--accent)' }}>
+                  best on {DIFFICULTIES[difficulty].label.toLowerCase()} {r.best.toLocaleString()}
+                </span>
+              )}
             </div>
             <h4>
               {m.title} <Stars n={stars} />
@@ -58,6 +64,29 @@ export function BastionSection() {
                 ? 'Stick to fly · second finger to aim · hold Fire. Shots bend slightly toward targets near your nose.'
                 : 'W/S thrust · A/D turn · ↑/↓ climb · drag to aim · Space to fire · Shift to boost. Shielded enemies only take hits from behind.'}
             </div>
+            <div className="difficulty" role="radiogroup" aria-label="Difficulty">
+              {DIFFICULTY_ORDER.map((d) => {
+                const best = results[resultKey(m.id, d)];
+                return (
+                  <button
+                    key={d}
+                    role="radio"
+                    aria-checked={difficulty === d}
+                    className={difficulty === d ? 'active' : ''}
+                    onClick={() => {
+                      audio.playBlip();
+                      setDifficulty(d);
+                    }}
+                  >
+                    <b>{DIFFICULTIES[d].label}</b>
+                    <Stars n={best?.stars ?? 0} />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="difficulty-note">
+              {DIFFICULTIES[difficulty].blurb} Score ×{DIFFICULTIES[difficulty].score}.
+            </p>
             <div className="actions">
               <button
                 className="btn primary"

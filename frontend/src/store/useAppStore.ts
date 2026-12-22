@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { SectionId, World } from '@/data/portfolio';
+import type { Difficulty } from '@/data/missions';
 import { useContent } from './useContent';
 
 export interface MissionResult {
@@ -39,6 +40,7 @@ interface AppState {
   photoTaken: boolean;
   /** Best result per Bastion mission. */
   missions: Record<string, MissionResult>;
+  difficulty: Difficulty;
   /** Ship colour scheme id (see PAINTS). */
   paint: string;
   showLog: boolean;
@@ -71,6 +73,7 @@ interface AppState {
   /** Store a finished run; returns true if it beat the previous best score. */
   recordMission: (id: string, score: number, stars: number) => boolean;
   setPaint: (id: string) => void;
+  setDifficulty: (d: Difficulty) => void;
   setActiveGame: (id: string | null) => void;
   setActiveEmbed: (e: { title: string; url: string } | null) => void;
   notify: (text: string) => void;
@@ -102,6 +105,7 @@ interface Saved {
   photoTaken: boolean;
   paint: string;
   missions: Record<string, MissionResult>;
+  difficulty: Difficulty;
 }
 function loadProgress(): Partial<Saved> {
   try {
@@ -139,6 +143,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   trialBest: typeof saved.trialBest === 'number' ? saved.trialBest : null,
   photoTaken: saved.photoTaken ?? false,
   missions: saved.missions && typeof saved.missions === 'object' ? saved.missions : {},
+  difficulty: saved.difficulty === 'easy' || saved.difficulty === 'hard' ? saved.difficulty : 'normal',
   paint: saved.paint ?? 'standard',
   showLog: false,
   photoMode: false,
@@ -193,6 +198,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     return isBest;
   },
   setPaint: (paint) => set({ paint }),
+  setDifficulty: (difficulty) => set({ difficulty }),
   setActiveGame: (activeGame) => set({ activeGame }),
   setActiveEmbed: (activeEmbed) => set({ activeEmbed }),
   notify: (text) => set({ toast: { text, at: Date.now() } }),
@@ -209,7 +215,8 @@ useAppStore.subscribe((s, prev) => {
     s.trialBest !== prev.trialBest ||
     s.photoTaken !== prev.photoTaken ||
     s.paint !== prev.paint ||
-    s.missions !== prev.missions
+    s.missions !== prev.missions ||
+    s.difficulty !== prev.difficulty
   ) {
     saveProgress({
       fragments: s.fragments,
@@ -222,6 +229,7 @@ useAppStore.subscribe((s, prev) => {
       photoTaken: s.photoTaken,
       paint: s.paint,
       missions: s.missions,
+      difficulty: s.difficulty,
     });
   }
 });

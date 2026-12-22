@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BEACON_HP, PLAYER_HULL, PLAYER_SHIELD, missionById } from '@/data/missions';
+import { BEACON_HP, DIFFICULTIES, PLAYER_HULL, PLAYER_SHIELD, missionById } from '@/data/missions';
 import { aliveCount, combat, comboMultiplier, COUNTDOWN, useArena } from '@/store/arenaState';
 import { useAppStore } from '@/store/useAppStore';
 import { formatTime } from '@/scene/TimeTrial';
@@ -67,7 +67,7 @@ export function ArenaHUD() {
         <div className="arena-title">
           <span className="name">{mission.title}</span>
           <span className="role">
-            {c.wave ? `wave ${c.wave}/${c.total}` : 'get ready'} · {c.left} hostile{c.left === 1 ? '' : 's'}
+            {DIFFICULTIES[combat.difficulty].label} · {c.wave ? `wave ${c.wave}/${c.total}` : 'get ready'} · {c.left} hostile{c.left === 1 ? '' : 's'}
           </span>
         </div>
         <div className="arena-score">
@@ -114,7 +114,9 @@ export function ArenaHUD() {
 
       {over && result && (
         <div className="arena-results" role="dialog" aria-label="Mission results">
-          <span className="eyebrow">{mission.title}</span>
+          <span className="eyebrow">
+            {mission.title} · {DIFFICULTIES[result.difficulty].label}
+          </span>
           <h2>{result.won ? 'Mission complete' : 'Mission failed'}</h2>
           <Stars n={result.stars} />
           <table>
@@ -130,6 +132,30 @@ export function ArenaHUD() {
           <div className="actions">
             <button className="btn primary" onClick={() => launch(missionId)}>Fly again</button>
             <button className="btn" onClick={leave}>Back to Bastion</button>
+          </div>
+          <div className="results-difficulty">
+            {result.won && result.difficulty !== 'hard' && (
+              <button
+                className="link"
+                onClick={() => {
+                  useAppStore.getState().setDifficulty(result.difficulty === 'easy' ? 'normal' : 'hard');
+                  launch(missionId);
+                }}
+              >
+                Try {result.difficulty === 'easy' ? 'Normal' : 'Hard'} →
+              </button>
+            )}
+            {!result.won && result.difficulty !== 'easy' && (
+              <button
+                className="link"
+                onClick={() => {
+                  useAppStore.getState().setDifficulty(result.difficulty === 'hard' ? 'normal' : 'easy');
+                  launch(missionId);
+                }}
+              >
+                Try {result.difficulty === 'hard' ? 'Normal' : 'Easy'} instead →
+              </button>
+            )}
           </div>
         </div>
       )}

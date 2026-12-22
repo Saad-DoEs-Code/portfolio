@@ -106,11 +106,11 @@ function spawn(type: EnemyType, near?: THREE.Vector3) {
   }
   e.type = type;
   e.alive = true;
-  e.hp = type === 'boss' && useAppStore.getState().quality === 'low' ? Math.round(spec.hp * 0.85) : spec.hp;
+  e.hp = type === 'boss' ? combat.tune.bossHp : spec.hp;
   e.vel.set(0, 0, 0);
   e.quat.setFromRotationMatrix(m1.lookAt(e.pos, ORIGIN, UP));
-  e.cd = rand(1, 2.4);
-  e.cd2 = rand(0.8, 1.6);
+  e.cd = rand(1, 2.4) * combat.tune.fireDelay;
+  e.cd2 = rand(0.8, 1.6) * combat.tune.fireDelay;
   e.age = 0;
   e.dir = Math.random() < 0.5 ? -1 : 1;
   e.flash = 0;
@@ -120,8 +120,9 @@ function spawn(type: EnemyType, near?: THREE.Vector3) {
   }
 }
 
-function hitPlayer(dmg: number) {
+function hitPlayer(raw: number) {
   if (combat.shipDown || combat.ended) return;
+  const dmg = raw * combat.tune.damage;
   const absorbed = Math.min(combat.shield, dmg);
   combat.shield -= absorbed;
   combat.hull -= dmg - absorbed;
@@ -149,7 +150,7 @@ function kill(e: Enemy, scored: boolean) {
   combat.combo = combat.t - combat.lastKill < 2.5 ? combat.combo + 1 : 1;
   combat.lastKill = combat.t;
   const mult = Math.min(4, 1 + Math.floor((combat.combo - 1) / 3));
-  combat.score += spec.points * mult;
+  combat.score += Math.round(spec.points * mult * combat.tune.score);
   combat.kills += 1;
   if (e.type === 'boss') {
     combat.bossHp = 0;
@@ -166,7 +167,7 @@ function startWave(n: number) {
   combat.waveState = 'fighting';
   combat.queue = [];
   for (const g of mission.waves[n - 1].groups) {
-    const count = g.type === 'boss' ? g.count : Math.max(1, Math.round(g.count * (low ? 0.75 : 1)));
+    const count = g.type === 'boss' ? g.count : Math.max(1, Math.round(g.count * combat.tune.count * (low ? 0.8 : 1)));
     for (let i = 0; i < count; i++) combat.queue.push({ type: g.type, at: combat.t + (g.delay ?? 0) + i * (g.every ?? 0) });
   }
   combat.queue.sort((a, b) => a.at - b.at);
@@ -253,7 +254,7 @@ export function Arena() {
             say('Mission complete', 3, true);
             finishRun(true);
           } else {
-            const bonus = 200 * combat.wave;
+            const bonus = Math.round(200 * combat.wave * combat.tune.score);
             combat.score += bonus;
             combat.shield = PLAYER_SHIELD;
             combat.waveState = 'break';
@@ -266,7 +267,7 @@ export function Arena() {
     }
 
     /* ---- player: shield regen, debris, beacon and boundary ---- */
-    if (!ended && t - combat.lastHit > 2.5) combat.shield = Math.min(PLAYER_SHIELD, combat.shield + 14 * dt);
+    if (!ended && t - combat.lastHit > combat.tune.regenDelay) combat.shield = Math.min(PLAYER_SHIELD, combat.shield + combat.tune.regenRate * dt);
     combat.hitFlash = Math.max(0, combat.hitFlash - dt * 2.2);
     if (!combat.shipDown) {
       const pushOut = (center: THREE.Vector3, radius: number) => {
@@ -308,6 +309,7 @@ export function Arena() {
       e.age += dt;
       e.flash = Math.max(0, e.flash - dt * 6);
       const spec = ENEMIES[e.type];
+      const speed = spec.speed * combat.tune.speed;
       const toShip = t2.subVectors(ship, e.pos);
       const dShip = toShip.length();
       if (ended) {
@@ -320,7 +322,7 @@ export function Arena() {
       switch (e.type) {
         case 'swarmer': {
           const wobble = t1.set(Math.sin(e.age * 3 + e.dir), Math.cos(e.age * 2.3), Math.sin(e.age * 2.7)).multiplyScalar(4);
-          const desired = t3.copy(toShip).normalize().multiplyScalar(spec.speed).add(wobble);
+          const desired = t3.copy(toShip).normalize().multiplyScalar(speed).add(wobble);
           steer(e, desired, 2.2, dt);
           lookAlong(e, e.vel, 6, dt);
           if (dShip < spec.radius + SHIP_R + 0.3) {
@@ -331,14 +333,14 @@ export function Arena() {
         }
         case 'gunner': {
           const radial = t1.copy(toShip).normalize();
-          const tangent = t3.crossVectors(radial, UP).multiplyScalar(e.dir * spec.speed);
-          tangent.addScaledVector(radial, THREE.MathUtils.clamp((dShip - 24) * 0.7, -spec.speed, spec.speed));
+          const tangent = t3.crossVectors(radial, UP).multiplyScalar(e.dir * speed);
+          tangent.addScaledVector(radial, THREE.MathUtils.clamp((dShip - 24) * 0.7, -speed, speed));
           tangent.y += (ship.y - e.pos.y) * 0.6;
           steer(e, tangent, 1.4, dt);
           lookAlong(e, toShip, 3, dt);
           e.cd -= dt;
           if (e.cd <= 0 && dShip < 60) {
-            e.cd = rand(2, 2.8);
+            e.cd = rand(2, 2.8) * combat.tune.fireDelay;
             const lead = t1.copy(ship).addScaledVector(shipVel, (dShip / 34) * 0.6).sub(e.pos);
             shoot(e.pos, lead, 34, 7);
           }
@@ -348,10 +350,10 @@ export function Arena() {
           // Turns slowly toward the player and advances shield-first: get behind it.
           lookAlong(e, toShip, 0.85, dt);
           const fwd = t1.copy(FWD).applyQuaternion(e.quat);
-          steer(e, fwd.multiplyScalar(dShip > 14 ? spec.speed : 1.5), 1.2, dt);
+          steer(e, fwd.multiplyScalar(dShip > 14 ? speed : 1.5), 1.2, dt);
           e.cd -= dt;
           if (e.cd <= 0 && dShip < 55 && fwd.normalize().dot(t3.copy(toShip).normalize()) > 0.93) {
-            e.cd = rand(2.3, 3);
+            e.cd = rand(2.3, 3) * combat.tune.fireDelay;
             shoot(t3.copy(e.pos).addScaledVector(fwd, 2), fwd, 30, 8);
           }
           break;
@@ -359,10 +361,10 @@ export function Arena() {
         case 'bomber': {
           const toBeacon = t1.copy(ORIGIN).sub(e.pos);
           const d = toBeacon.length();
-          steer(e, toBeacon.normalize().multiplyScalar(spec.speed), 1, dt);
+          steer(e, toBeacon.normalize().multiplyScalar(speed), 1, dt);
           lookAlong(e, e.vel, 2, dt);
           if (d < BEACON_RADIUS + 1.8) {
-            combat.beacon = Math.max(0, combat.beacon - 12);
+            combat.beacon = Math.max(0, combat.beacon - 12 * combat.tune.damage);
             kill(e, false);
             say('Beacon hit', 1.6);
             if (!motion.reduced) shipState.shake = Math.max(shipState.shake, 0.25);
@@ -380,7 +382,7 @@ export function Arena() {
           e.cd -= dt;
           e.cd2 -= dt;
           if (e.cd <= 0) {
-            e.cd = enraged ? 2.1 : 3.2;
+            e.cd = (enraged ? 2.1 : 3.2) * combat.tune.fireDelay;
             const n = 16;
             for (let i = 0; i < n; i++) {
               const a = (i / n) * Math.PI * 2 + e.age;
@@ -388,7 +390,7 @@ export function Arena() {
             }
           }
           if (e.cd2 <= 0 && dShip < 90) {
-            e.cd2 = enraged ? 0.9 : 1.3;
+            e.cd2 = (enraged ? 0.9 : 1.3) * combat.tune.fireDelay;
             const aim = t3.copy(ship).addScaledVector(shipVel, dShip / 30 * 0.5).sub(e.pos).normalize();
             for (const off of [-0.08, 0, 0.08]) shoot(e.pos, t2.copy(aim).applyAxisAngle(UP, off), 30, 6);
           }
