@@ -6,3 +6,6 @@ proxy_set_header X-Forwarded-Proto $scheme;
 proxy_set_header X-Forwarded-For $remote_addr;
 proxy_set_header Connection "";
 proxy_redirect off;
+# nginx adds these two headers for every response itself; drop Django's copies so they appear once.
+proxy_hide_header X-Content-Type-Options;
+proxy_hide_header Referrer-Policy;

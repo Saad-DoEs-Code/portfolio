@@ -116,9 +116,21 @@ apt-get update -y >/dev/null
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-upgrade "${PKGS[@]}"
 
 echo "==> App user and permissions"
-id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
-chown -R "$APP_USER":www-data "$APP_DIR"
-chmod -R g+rX,o-rwx "$APP_DIR"
+# nginx runs as www-data and must read what the app user builds, so www-data is the app user's main
+# group, folders pass their group on (setgid), and only .env stays private to the app user.
+fix_perms() {
+  chown -R "$APP_USER":www-data "$APP_DIR"
+  chmod -R g+rX,o-rwx "$APP_DIR"
+  find "$APP_DIR" -type d -exec chmod g+s {} +
+  chmod 600 "$APP_DIR/backend/.env" 2>/dev/null || true
+}
+if ! id -u "$APP_USER" >/dev/null 2>&1; then
+  useradd --system --gid www-data --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
+elif [[ "$(id -gn "$APP_USER")" != "www-data" ]]; then
+  systemctl stop portfolio 2>/dev/null || true
+  usermod --gid www-data "$APP_USER"
+fi
+fix_perms
 d="$(dirname "$APP_DIR")"
 while [[ "$d" != "/" ]]; do chmod o+x "$d" 2>/dev/null || true; d="$(dirname "$d")"; done
 # runuser (util-linux) instead of sudo: it exists on every Ubuntu and doesn't depend on sudo vs sudo-rs options.
@@ -164,6 +176,7 @@ as_app "mkdir -p backend/media backend/cache"
 
 echo "==> Front-end build"
 as_app "cd frontend && npm ci --no-audit --no-fund && npm run build"
+fix_perms
 
 echo "==> Service (only ours is started or restarted)"
 { echo "$MARKER"; sed "s#__APP_DIR__#$APP_DIR#g" "$APP_DIR/deploy/systemd/portfolio.service"; } > /etc/systemd/system/portfolio.service
