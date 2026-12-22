@@ -1,0 +1,9 @@
+Django>=5.1,<6
+anthropic>=1.0
+groq>=1.7
+requests>=2.32
+beautifulsoup4>=4.12
+python-dotenv>=1.0
+Pillow>=10.4
+# Production app server (Linux only; the VPS runs it, Windows dev uses runserver)
+gunicorn>=23.0; sys_platform != "win32"

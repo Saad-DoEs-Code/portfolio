@@ -1,0 +1,47 @@
+import { useContent } from '@/store/useContent';
+
+export function AboutSection() {
+  const profile = useContent((s) => s.profile);
+  const site = useContent((s) => s.site);
+  return (
+    <div>
+      <div className="who">
+        <div className="portrait">{profile.avatar ? <img src={profile.avatar} alt={profile.name} /> : profile.name[0]}</div>
+        <div className="lines">
+          <span className="name">{profile.name}</span>
+          <span className="meta">{profile.title}</span>
+          <span className="meta">{[profile.location, profile.handle].filter(Boolean).join(' · ')}</span>
+        </div>
+      </div>
+      <p className="lede">{profile.tagline}</p>
+      {profile.bio.map((p, i) => (
+        <p key={i} className="muted">{p}</p>
+      ))}
+
+      <h3>{site.aboutLinksHeading}</h3>
+      <div className="link-row">
+        {profile.socials.map((s) => (
+          <a key={s.label} className="btn small" href={s.url} target="_blank" rel="noreferrer">
+            {s.label}
+          </a>
+        ))}
+        {profile.resumeUrl && (
+          <a className="btn small primary" href={profile.resumeUrl} target="_blank" rel="noreferrer">
+            Resume
+          </a>
+        )}
+      </div>
+
+      {profile.funFacts.length > 0 && (
+        <>
+          <h3>{site.aboutExtraHeading}</h3>
+          <ul className="plain-list">
+            {profile.funFacts.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,110 @@
+import type { Demo, ExperienceItem, Game, Profile, Project, SideProject, SiteText, SkillGroup } from '@/data/portfolio';
+
+/** Base URL of the Django back end. Empty in development (Vite proxies /api, /play, /media). */
+export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') ?? '';
+
+export const apiUrl = (path: string) => (path.startsWith('http') ? path : `${API_BASE}${path}`);
+
+export interface Showcase {
+  games: Game[];
+  demos: Demo[];
+}
+
+export async function fetchShowcase(signal?: AbortSignal): Promise<Showcase> {
+  const res = await fetch(apiUrl('/api/showcase/'), { signal });
+  if (!res.ok) throw new Error(`showcase ${res.status}`);
+  const data = (await res.json()) as Showcase;
+  // Resolve relative media and play paths against the API origin for production deploys.
+  const fix = (u?: string) => (u ? apiUrl(u) : undefined);
+  return {
+    games: data.games.map((g) => ({ ...g, playUrl: fix(g.playUrl), cover: fix(g.cover), downloadUrl: fix(g.downloadUrl) || undefined, videoUrl: g.videoUrl || undefined })),
+    demos: data.demos.map((d) => ({ ...d, cover: fix(d.cover) })),
+  };
+}
+
+/** Wording and colours of a world from the admin; geometry stays in portfolio.ts. */
+export interface WorldText {
+  id: string;
+  name: string;
+  label: string;
+  tagline: string;
+  colors: { a: string; b: string; c: string; atmosphere: string };
+}
+
+/** /api/content/: every section is null until it has rows in the admin, so the site keeps its fallback. */
+export interface ContentPayload {
+  profile: Profile | null;
+  site: SiteText | null;
+  worlds: WorldText[] | null;
+  projects: Project[] | null;
+  skills: SkillGroup[] | null;
+  experience: ExperienceItem[] | null;
+  sideProjects: SideProject[] | null;
+  games: Game[];
+  demos: Demo[];
+}
+
+export async function fetchContent(signal?: AbortSignal): Promise<ContentPayload> {
+  const res = await fetch(apiUrl('/api/content/'), { signal });
+  if (!res.ok) throw new Error(`content ${res.status}`);
+  const data = (await res.json()) as ContentPayload;
+  const fix = (u?: string) => (u ? apiUrl(u) : undefined);
+  return {
+    ...data,
+    profile: data.profile && {
+      ...data.profile,
+      avatar: fix(data.profile.avatar),
+      resumeUrl: fix(data.profile.resumeUrl),
+    },
+    projects: data.projects && data.projects.map((p) => ({ ...p, image: fix(p.image) })),
+    games: data.games.map((g) => ({ ...g, playUrl: fix(g.playUrl), cover: fix(g.cover), downloadUrl: fix(g.downloadUrl) || undefined, videoUrl: g.videoUrl || undefined })),
+    demos: data.demos.map((d) => ({ ...d, cover: fix(d.cover) })),
+  };
+}
+
+export interface StreamHandlers {
+  onEvent: (event: string, data: string) => void;
+}
+
+/**
+ * POST JSON and read a text/event-stream response. Rejects with the server's message on 4xx/5xx.
+ * Resolves when the stream ends.
+ */
+export async function postStream(path: string, body: unknown, handlers: StreamHandlers, signal?: AbortSignal) {
+  const res = await fetch(apiUrl(path), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    let message = `Request failed (${res.status}).`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(message);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buffer.indexOf('\n\n')) !== -1) {
+      const block = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      let event = 'message';
+      const data: string[] = [];
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event: ')) event = line.slice(7);
+        else if (line.startsWith('data: ')) data.push(line.slice(6));
+      }
+      handlers.onEvent(event, data.join('\n'));
+    }
+  }
+}

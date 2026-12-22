@@ -1,0 +1,22 @@
+# Secrets and local state: never commit these.
+.env
+.env.*
+!.env.example
+*.sqlite3
+backend/media/
+backend/cache/
+backend/staticfiles/
+
+# Dependencies and build output
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+frontend/dist/
+
+# Content export scratch files (see README, "Editing content")
+frontend/content.json
+frontend/portfolio.cjs
+
+.DS_Store
+Thumbs.db

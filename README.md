@@ -1,0 +1,149 @@
+# Saad · Orbital Portfolio
+
+A space-themed portfolio: you pilot a small ship through a custom solar system. Each world is a section
+(About, Skills, Arcade, Projects, Experience & Contact). Dock at a world to open it. Shoot asteroids for fun.
+
+```
+frontend/   Vite + React + TypeScript + React Three Fiber
+backend/    Django: admin uploads for games and demos, the showcase API, live demo endpoints
+```
+
+## Run the back end
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env
+.venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py seed_showcase
+.venv\Scripts\python manage.py createsuperuser
+.venv\Scripts\python manage.py runserver
+```
+
+Admin: http://127.0.0.1:8000/admin/. Tests: `python manage.py test showcase`.
+
+`.env` starts with `LLM_PROVIDER=mock`, which streams a canned reply so you can work on the UI for free.
+Two real providers are built in, and each demo can pick its own in the admin (*Provider*), or follow the site default:
+
+- **Groq**: `LLM_PROVIDER=groq` and `GROQ_API_KEY` from https://console.groq.com/keys.
+  Default model `openai/gpt-oss-20b` (override with `GROQ_DEFAULT_MODEL` or per demo).
+- **Claude**: `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` (or run `ant auth login`). Default model `claude-opus-5-5`.
+
+Restart `runserver` after editing `.env`.
+Every live demo is rate limited per visitor (`DEMO_RATE_LIMIT_PER_HOUR`) and capped per reply (`max_tokens` on the demo).
+
+## Run the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. `npm run build` produces `frontend/dist/`.
+
+## Editing content (Django admin)
+
+Everything the site displays is edited at http://127.0.0.1:8000/admin/ and served from `/api/content/`:
+
+| Admin page | What it controls |
+| --- | --- |
+| Site profile and copy | Name, title, tagline, bio, location, email, avatar, résumé, social links, "off duty" list, main menu text, link-preview text, Arcade / Lab / Vault intros, contact headings, comet name, ore needed for the Vault |
+| Worlds | Each world's name, section label, tagline and four colours (colour pickers) |
+| Projects | Title, engine, role, year, summary, highlights, tags, image, links, featured, order, published |
+| Skill groups | Groups and the skills inside them, with a note per skill |
+| Experience | Work, education and awards, with bullets, order and published |
+| Vault side projects | The hidden world's list |
+| Games / Demos | Arcade builds and AI Lab demos |
+
+Lists use one item per line; the bio uses a blank line between paragraphs. Changes show on the next page load.
+Orbit sizes, speeds and other physics stay in `frontend/src/data/portfolio.ts`.
+
+That file also holds the built-in copy of all content, shown if the back end is unreachable. To load it into a
+fresh database (for example on a new server):
+
+```bash
+cd frontend
+npx esbuild src/data/portfolio.ts --bundle --format=cjs --platform=node --outfile=portfolio.cjs
+node -e "const d=require('./portfolio.cjs');require('fs').writeFileSync('content.json',JSON.stringify({profile:d.profile,siteText:d.siteText,worlds:d.worlds,projects:d.projects,skills:d.skills,experience:d.experience,sideProjects:d.sideProjects,comet:d.comet,fragmentsToUnlock:d.FRAGMENTS_TO_UNLOCK}))"
+cd ../backend
+.venv\Scripts\python manage.py import_content ../frontend/content.json
+```
+
+`import_content` only fills empty sections, so it never overwrites admin edits unless you pass `--replace`.
+
+## Adding playable games (from the admin)
+
+- **Unity**: build for WebGL (Brotli or Gzip compression both work), zip the output folder, and upload it on the
+  game's page in the admin under *Playable build*. Saving extracts it and the Arcade shows a Play button.
+  Large builds can go through the terminal instead: `python manage.py import_build <slug> path/to/build.zip`.
+  Uploads are checked for path traversal, symlinks and size before anything is written.
+- **Unreal**: there is no official browser export. Upload a zip under *Download file* (or paste an itch.io link)
+  and add a YouTube embed URL as the video. The Arcade shows Download and Watch.
+- Multithreaded Unity builds need the whole page cross-origin isolated, which would block YouTube and Hugging Face
+  embeds. Keep Unity's default single-threaded WebGL build.
+
+## Live demos (AI Lab)
+
+The AI Lab world (Relay, sharing Forge's orbit) lists every published demo from the admin:
+
+- **LLM chat**: a Claude chat with your system prompt, optional reference material and starter questions.
+- **Web scraper**: fetches a public URL with Requests + BeautifulSoup, shows title, headings and links, then
+  streams a Claude summary. Private, loopback and cloud-metadata addresses are refused.
+- **Embedded app**: any Gradio, Streamlit or Hugging Face Space URL, opened full screen.
+  This is the quickest way to show projects from the LLM Engineering course as they are.
+
+## Deploying
+
+One small Ubuntu VPS with nginx, gunicorn and a free HTTPS certificate. Step by step in
+[deploy/README.md](deploy/README.md): server, domain, `setup.sh`, copying your content across, updates and backups.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Click a world, or the list on the left | Autopilot there and dock |
+| W / S | Thrust / brake |
+| A / D, mouse drag | Yaw and look around |
+| Arrow keys | Pitch |
+| Shift | Boost |
+| Space | Fire |
+| Esc | Cancel autopilot, undock, close |
+| H, M | Help, mute |
+
+Touch devices: tap a world, drag to look, on-screen THRUST and FIRE buttons.
+
+Flight rules: the sun, every world, the station and all asteroids are solid (sphere colliders, the ship
+bounces with a thud and a camera shake). Reaching a world, by autopilot or by flying at it, captures the
+ship into orbit; after about four seconds in orbit the datapad opens. Any input leaves orbit, with a few
+seconds of immunity so the same world does not pull you straight back.
+
+## Play features
+
+- **Warp jump**: point the nose at a world (the compass shows a hint) and hold Shift for two seconds,
+  or hold the Warp button on touch. Works during autopilot too.
+- **Ore**: amber-veined asteroids drop a fragment when shot. Fly near it and it is pulled in. Ten fragments
+  reveal a hidden sixth world, The Vault, which holds `sideProjects` from the data file.
+- **Sound design**: every world has a `note`; flybys, orbit entry and docking play chords built on it.
+- **Comet**: Comet Wren rides a tilted ellipse (sun at the focus, about five minutes per orbit) with an ion
+  and dust tail that grows near the sun. It shows on the map and compass. Fly within a few units of the
+  nucleus to catch it. Orbit numbers live in `comet` in the data file.
+- Progress (fragments, unlock, golden core, comet, score) is saved in the browser's local storage.
+
+## How it is built
+
+- Planets, the sun and the nebula are procedural GLSL (simplex fbm). No textures are downloaded.
+- The nebula is baked once into a cube map at startup and used as the scene background.
+- Audio is synthesised with the Web Audio API: ambient pad, engine hum, lasers, chimes. No audio files.
+- Integrated and mobile GPUs get the low preset automatically (pixel ratio 1, no bloom, fewer octaves).
+  The HQ/LQ button in the top right overrides it.
+- Dev-only URL flags for profiling: `?no=nebula,bloom,asteroids`, `?dpr=1`, `?auto=1` (skip the launch click).
+
+## Next steps
+
+1. Fill `portfolio.ts` with real projects, links, resume and images.
+2. Drop Unity WebGL builds into `frontend/public/games/`.
+3. Django backend: `profile`, `projects`, `skills`, `experience`, `games` endpoints plus a `contact`
+   endpoint for the form, then swap the static data import for a fetch.
+4. Deploy: static frontend (any CDN) in front of the Django API.

@@ -1,0 +1,22 @@
+[Unit]
+Description=Orbital portfolio (Django on gunicorn)
+After=network.target
+
+[Service]
+User=portfolio
+Group=www-data
+WorkingDirectory=__APP_DIR__/backend
+# Django reads backend/.env itself.
+RuntimeDirectory=portfolio
+# Files Django writes (uploads) stay readable by nginx (group www-data) and private to everyone else.
+UMask=0007
+ExecStart=__APP_DIR__/backend/.venv/bin/gunicorn config.wsgi:application \
+    --bind unix:/run/portfolio/gunicorn.sock \
+    --workers 2 --worker-class gthread --threads 4 \
+    --timeout 300 --graceful-timeout 30 \
+    --access-logfile - --error-logfile -
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

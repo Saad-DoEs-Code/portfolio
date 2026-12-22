@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+*.local
+# Unity / Unreal builds are large; keep them out of git and upload separately
+public/games/*
+!public/games/README.md
