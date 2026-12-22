@@ -15,6 +15,8 @@ export const shipState = {
   targetDistance: -1,
   /** Camera shake amount, 0..1, decays every frame. */
   shake: 0,
+  /** Current roll of the ship's body in radians (banking into turns). */
+  bank: 0,
   /** World the nose is pointed at (within the warp cone), or null. */
   aimedWorld: null as string | null,
   /** Warp charge while Shift is held on an aimed world, 0..1. */

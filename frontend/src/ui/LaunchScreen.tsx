@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { controlsHelp } from '@/data/portfolio';
 import { useContent } from '@/store/useContent';
 import { useAppStore } from '@/store/useAppStore';
+import { initialSection } from '@/hooks/useHistorySync';
 import { audio } from '@/audio/AudioEngine';
 import { autoLaunch } from '@/debug';
 
@@ -34,7 +35,7 @@ export function LaunchScreen() {
     audio.playLaunch();
     s.setPhase('flying');
     // First flight is on autopilot to the home world so the site explains itself.
-    setTimeout(() => useAppStore.getState().setTarget('about'), 350);
+    setTimeout(() => useAppStore.getState().setTarget(initialSection()), 350);
   };
 
   useEffect(() => {

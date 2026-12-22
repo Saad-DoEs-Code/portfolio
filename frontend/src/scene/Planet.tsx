@@ -28,7 +28,11 @@ export function useWorldInteraction(world: World) {
     if (e.delta > 6) return; // it was a drag, not a click
     const s = useAppStore.getState();
     if (s.phase === 'loading' || s.phase === 'ready') return;
-    if (s.docked === world.id) return;
+    if (s.docked === world.id) {
+      // Tapping the world you're circling opens its datapad without waiting for the orbit pass.
+      if (s.phase === 'orbiting') s.setPhase('docked');
+      return;
+    }
     audio.playBlip();
     setTarget(world.id);
   };

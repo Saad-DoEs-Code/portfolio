@@ -3,56 +3,94 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { shipState } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
+import { layoutState, motion } from '@/store/layoutState';
 
 const FWD = new THREE.Vector3(0, 0, -1);
-const RIGHT = new THREE.Vector3(1, 0, 0);
-const offset = new THREE.Vector3();
+const offsetTarget = new THREE.Vector3();
+const worldOffset = new THREE.Vector3();
 const desired = new THREE.Vector3();
 const lookAt = new THREE.Vector3();
-const side = new THREE.Vector3();
 
+/**
+ * Chase camera. Everything it does is continuous: the chase offset, look-ahead distance, field of
+ * view and screen framing all blend toward their targets, so changing mode (departing, orbiting,
+ * docking, warping) never jolts the picture.
+ */
 export function CameraRig() {
   const smoothLook = useRef(new THREE.Vector3(0, 0, -10));
+  const offset = useRef(new THREE.Vector3(0, 2.1, 8));
+  const lookAhead = useRef(14);
+  const frame = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
   const first = useRef(true);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
+    const t = state.clock.elapsedTime;
     const cam = state.camera as THREE.PerspectiveCamera;
     const s = useAppStore.getState();
     const pos = shipState.position;
     const q = shipState.quaternion;
     const docked = s.phase === 'docked';
     const orbiting = s.phase === 'orbiting';
-    const panelOpen = docked && !s.isTouch && window.innerWidth > 760;
 
-    // Chase offset in ship space. Orbiting pulls back for a wider, cinematic pass;
-    // when the datapad is open the view shifts so the world stays visible beside it.
+    // Where the camera wants to sit, in ship space, for the current mode.
     const warp = shipState.warping ? Math.sin(Math.min(1, shipState.warpT) * Math.PI) : 0;
-    if (docked) offset.set(panelOpen ? -3.2 : 0, 2.6, 11.5);
-    else if (orbiting) offset.set(0, 3.4, 14);
-    else if (shipState.warping) offset.set(0, 2.2, 8.5 + warp * 4);
-    else offset.set(0, 2.1 + shipState.throttle * 0.4, 7.8 + Math.min(shipState.speed, 60) * 0.045 + shipState.warpCharge * 1.5);
-    offset.applyQuaternion(q);
-    desired.copy(pos).add(offset);
+    // Portrait screens see little sideways: step back so the world fits beside the ship.
+    const narrow = Math.min(1.45, Math.max(1, Math.sqrt(state.size.height / Math.max(1, state.size.width))));
+    if (docked) offsetTarget.set(0, 2.6, 11.5).multiplyScalar(narrow);
+    else if (orbiting) offsetTarget.set(0, 3.4, 14).multiplyScalar(narrow);
+    else if (shipState.warping) offsetTarget.set(0, 2.2, 8.5 + warp * 4);
+    else offsetTarget.set(0, 2.1 + shipState.throttle * 0.4, 7.8 + Math.min(shipState.speed, 60) * 0.045 + shipState.warpCharge * 1.5);
+    const blend = first.current ? 1 : 1 - Math.exp(-2.5 * dt);
+    offset.current.lerp(offsetTarget, blend);
+    lookAhead.current += ((docked || orbiting ? 6 : 14) - lookAhead.current) * blend;
 
-    // Impact shake.
+    worldOffset.copy(offset.current).applyQuaternion(q);
+    desired.copy(pos).add(worldOffset);
+
+    // Impact shake as smooth noise (no per-frame randomness), and none at all for reduced-motion users.
     if (shipState.shake > 0.001) {
-      const k = shipState.shake;
-      desired.x += (Math.random() - 0.5) * k * 0.9;
-      desired.y += (Math.random() - 0.5) * k * 0.9;
-      desired.z += (Math.random() - 0.5) * k * 0.9;
+      if (!motion.reduced) {
+        const k = shipState.shake * 0.45;
+        desired.x += (Math.sin(t * 31.7) + Math.sin(t * 19.3 + 1.7) * 0.6) * k;
+        desired.y += (Math.sin(t * 27.1 + 0.4) + Math.sin(t * 13.9 + 2.3) * 0.6) * k;
+      }
       shipState.shake *= Math.exp(-6 * dt);
     }
 
-    const k = first.current ? 1 : 1 - Math.exp(-(docked || orbiting ? 2.2 : 5) * dt);
-    cam.position.lerp(desired, k);
+    const follow = first.current ? 1 : 1 - Math.exp(-(docked || orbiting ? 2.2 : 5) * dt);
+    cam.position.lerp(desired, follow);
 
-    lookAt.copy(FWD).applyQuaternion(q).multiplyScalar(docked || orbiting ? 6 : 14).add(pos);
-    if (panelOpen) lookAt.add(side.copy(RIGHT).applyQuaternion(q).multiplyScalar(2.5));
+    lookAt.copy(FWD).applyQuaternion(q).multiplyScalar(lookAhead.current).add(pos);
     smoothLook.current.lerp(lookAt, first.current ? 1 : 1 - Math.exp(-6 * dt));
     cam.lookAt(smoothLook.current);
 
-    const targetFov = docked ? 55 : orbiting ? 58 : shipState.warping ? 62 + warp * 38 : 60 + Math.min(shipState.speed, 55) * 0.2 + shipState.warpCharge * 6;
+    // Frame the view in the space the datapad leaves free: shift the projection by half the
+    // covered size, so the world sits centred beside a side panel or above a bottom sheet.
+    const fx = (layoutState.coverRight - layoutState.coverLeft) / 2;
+    const fy = layoutState.coverBottom / 2;
+    // A critically damped spring: the reframe eases in from rest and settles without overshoot,
+    // so even a slow frame while the panel renders cannot make the picture jump.
+    const f = frame.current;
+    if (first.current) {
+      f.x = fx;
+      f.y = fy;
+    } else {
+      const STIFF = 14, DAMP = 2 * Math.sqrt(STIFF);
+      const h = Math.min(dt, 1 / 30);
+      f.vx += (STIFF * (fx - f.x) - DAMP * f.vx) * h;
+      f.vy += (STIFF * (fy - f.y) - DAMP * f.vy) * h;
+      f.x += f.vx * h;
+      f.y += f.vy * h;
+    }
+    const { width, height } = state.size;
+    if (Math.abs(frame.current.x) > 0.5 || Math.abs(frame.current.y) > 0.5) {
+      cam.setViewOffset(width, height, frame.current.x, frame.current.y, width, height);
+    } else if (cam.view) {
+      cam.clearViewOffset();
+    }
+
+    const targetFov = docked ? 55 : orbiting ? 58 : shipState.warping ? 62 + warp * (motion.reduced ? 10 : 38) : 60 + Math.min(shipState.speed, 55) * 0.2 + shipState.warpCharge * 6;
     cam.fov += (targetFov - cam.fov) * Math.min(1, dt * (shipState.warping ? 8 : 3));
     cam.updateProjectionMatrix();
     first.current = false;

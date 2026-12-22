@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { shipState, input, worldPositions, cometState } from '@/store/shipState';
 import { useContent } from '@/store/useContent';
 import { audio } from '@/audio/AudioEngine';
+import { motion } from '@/store/layoutState';
 import { spawnLaser, collideAsteroids } from './Asteroids';
 import { glowTexture } from './textures';
 
@@ -28,7 +29,13 @@ const DRAG = 1.25;
 const BOUNDS = 160;
 const SHIP_RADIUS = 1.2;
 /** Seconds the ship circles a world before the datapad opens. */
-const ORBIT_SECONDS = 4;
+const ORBIT_SECONDS = 2.5;
+/** How quickly queued look input (mouse/touch drags) is applied, per second. Spreads bursts over frames. */
+const LOOK_SMOOTHING = 16;
+/** Autopilot cruises this high above the orbital plane, clear of the asteroid belts. */
+const CRUISE_ALTITUDE = 6.5;
+/** Autopilot turn rate (rad/s) once fully ramped up after departing. */
+const AUTOPILOT_TURN = 1.6;
 /** Seconds after undocking during which a world will not recapture the ship. */
 const CAPTURE_IMMUNITY = 4;
 /** Warp: hold for this long while aimed at a world, then the jump takes this long. */
@@ -83,7 +90,16 @@ export function Ship() {
   const immuneUntil = useRef(0);
   const lastBump = useRef(0);
   const prevPhase = useRef<string>('loading');
-  const smoothYaw = useRef(0);
+  // Banking: a critically damped spring toward a roll set by the filtered turn rate.
+  const bankVel = useRef(0);
+  const turnRate = useRef(0);
+  const lastHeading = useRef<number | null>(null);
+  // Orbit angular speed eases between the brisk pass and the slow hold instead of jumping.
+  const orbitSpeed = useRef(0.55);
+  // Autopilot: turn rate ramps up after departure; a held waypoint steers around obstacles.
+  const turnRamp = useRef(0);
+  const lastTarget = useRef<string | null>(null);
+  const detour = useRef<{ id: string; side: number } | null>(null);
   const lastShot = useRef(0);
   const shotSide = useRef(1);
   const warpStart = useRef(new THREE.Vector3());
@@ -91,7 +107,7 @@ export function Ship() {
   const tex = useMemo(() => glowTexture(), []);
 
   /** Resolve the ship against the sun, every world and the asteroid belts. */
-  const collide = (pos: THREE.Vector3, vel: THREE.Vector3, t: number, ignoreId: string | null) => {
+  const collide = (pos: THREE.Vector3, vel: THREE.Vector3, t: number, ignoreId: string | null, withAsteroids = true) => {
     let impact = collideSphere(pos, vel, ORIGIN, SUN.radius + SHIP_RADIUS + 0.5, 0.5);
     for (const w of worlds) {
       if (w.id === ignoreId) continue;
@@ -99,11 +115,11 @@ export function Ship() {
       if (!wp) continue;
       impact = Math.max(impact, collideSphere(pos, vel, wp, bodyRadius(w) + SHIP_RADIUS));
     }
-    impact = Math.max(impact, collideAsteroids(pos, vel, SHIP_RADIUS));
+    if (withAsteroids) impact = Math.max(impact, collideAsteroids(pos, vel, SHIP_RADIUS));
     if (cometState.mounted) impact = Math.max(impact, collideSphere(pos, vel, cometState.position, 1.1 + SHIP_RADIUS, 0.4));
     if (impact > 0.5 && t - lastBump.current > 0.12) {
       lastBump.current = t;
-      shipState.shake = Math.min(1, impact / 25);
+      if (!motion.reduced) shipState.shake = Math.min(1, impact / 25);
       audio.playBump(impact / 20);
     }
     return impact;
@@ -114,6 +130,8 @@ export function Ship() {
     const wp = worldPositions.get(w.id)!;
     dockAngle.current = Math.atan2(pos.z - wp.z, pos.x - wp.x);
     orbitStart.current = t;
+    orbitSpeed.current = 0.55;
+    detour.current = null;
     useAppStore.getState().dock(w.id);
     audio.playOrbitEntry(w.note);
   };
@@ -205,7 +223,6 @@ export function Ship() {
     const q = shipState.quaternion;
     const vel = shipState.velocity;
     const fwd = tmpA.copy(FWD).applyQuaternion(q);
-    let yawRate = 0;
     let throttle = 0.12;
 
     // Leaving orbit by any route (keys, Undock button, Esc) grants a few seconds of capture immunity.
@@ -216,7 +233,6 @@ export function Ship() {
 
     const active = s.phase === 'flying' || s.phase === 'orbiting' || s.phase === 'docked';
     const manualInput = input.forward !== 0 || input.yaw !== 0 || input.pitch !== 0;
-    const lookInput = Math.abs(input.lookDX) > 0.012 || Math.abs(input.lookDY) > 0.012;
 
     if (!active) {
       // Pre-launch: drift gently so the menu background feels alive.
@@ -237,7 +253,7 @@ export function Ship() {
       vel.set(0, 0, 0);
       shipState.speed = 600 * Math.sin(shipState.warpT * Math.PI);
       shipState.targetDistance = wp.distanceTo(pos);
-      shipState.shake = Math.max(shipState.shake, 0.25 * Math.sin(shipState.warpT * Math.PI));
+      if (!motion.reduced) shipState.shake = Math.max(shipState.shake, 0.18 * Math.sin(shipState.warpT * Math.PI));
       throttle = 1;
       input.lookDX = input.lookDY = 0;
       if (shipState.warpT >= 1) {
@@ -256,11 +272,12 @@ export function Ship() {
         leaveOrbit(w.id);
       } else {
         const orbiting = s.phase === 'orbiting';
-        // A brisk pass while entering orbit, then a slow hold once docked.
-        dockAngle.current += dt * (orbiting ? 0.55 : 0.12);
+        // A brisk pass while entering orbit, easing into a slow hold once docked (no sudden change of speed).
+        orbitSpeed.current += ((orbiting ? 0.55 : 0.12) - orbitSpeed.current) * (1 - Math.exp(-1.2 * dt));
+        dockAngle.current += dt * orbitSpeed.current;
         const r = dockRadius(w);
         const desired = tmpB.set(wp.x + Math.cos(dockAngle.current) * r, wp.y + w.radius * 0.7, wp.z + Math.sin(dockAngle.current) * r);
-        pos.lerp(desired, 1 - Math.exp(-(orbiting ? 1.8 : 2.5) * dt));
+        pos.lerp(desired, 1 - Math.exp(-1.8 * dt));
         // While orbiting, fly along the orbit; once docked, face the world.
         if (orbiting) {
           const ahead = tmpC.set(wp.x + Math.cos(dockAngle.current + 0.35) * r, wp.y + w.radius * 0.55, wp.z + Math.sin(dockAngle.current + 0.35) * r);
@@ -268,9 +285,9 @@ export function Ship() {
         } else {
           lookQuat(pos, tmpC.set(wp.x, wp.y + w.radius * 0.1, wp.z), tmpQ);
         }
-        q.slerp(tmpQ, 1 - Math.exp(-2.5 * dt));
+        q.slerp(tmpQ, 1 - Math.exp(-(orbiting ? 2.5 : 1.4) * dt));
         vel.set(0, 0, 0);
-        shipState.speed = orbiting ? r * 0.55 : 0;
+        shipState.speed = r * orbitSpeed.current;
         shipState.targetDistance = 0;
         input.lookDX = input.lookDY = 0;
         throttle = orbiting ? 0.45 : 0.15;
@@ -280,61 +297,100 @@ export function Ship() {
         }
       }
     } else if (s.target && worldPositions.has(s.target)) {
-      if (manualInput || lookInput) {
-        s.setTarget(null);
+      // Flight input takes over from the autopilot. A look drag only does once it is deliberate
+      // (a real swipe, not the jitter of a tap), so tapping worlds never cancels the trip.
+      if (manualInput || Math.hypot(input.lookDX, input.lookDY) > 0.22) s.setTarget(null);
+      else {
+        input.lookDX *= Math.exp(-3 * dt);
+        input.lookDY *= Math.exp(-3 * dt);
       }
       const w = worldsById[s.target];
       const wp = worldPositions.get(w.id)!;
+      if (lastTarget.current !== w.id) {
+        lastTarget.current = w.id;
+        turnRamp.current = 0;
+        detour.current = null;
+      }
       const toTarget = tmpB.subVectors(wp, pos);
       const dist = toTarget.length();
       shipState.targetDistance = dist;
       const r = dockRadius(w);
 
-      const aim = tmpC.set(wp.x, wp.y + w.radius * 0.7, wp.z);
-      // Steer around anything sitting in the corridor ahead (sun, other worlds).
-      const avoid = (center: THREE.Vector3, radius: number) => {
-        const o = tmpD.subVectors(center, pos);
-        const along = o.dot(fwd);
-        if (along < 0 || along > Math.min(dist, 32)) return;
-        const lateral = o.addScaledVector(fwd, -along);
-        const lat = lateral.length();
-        const clearance = radius + 6;
-        if (lat < clearance) {
-          if (lat < 0.5) lateral.copy(RIGHT).applyQuaternion(q);
-          else lateral.multiplyScalar(1 / lat);
-          aim.addScaledVector(lateral, -(clearance + 6));
-        }
-      };
-      avoid(ORIGIN, SUN.radius + SHIP_RADIUS);
+      // Cruise above the orbital plane (clear of the asteroid belts), descending as we arrive.
+      const arrivalY = wp.y + w.radius * 0.7;
+      const cruiseBlend = THREE.MathUtils.smoothstep(dist, r + 8, r + 30);
+      const aim = tmpC.set(wp.x, THREE.MathUtils.lerp(arrivalY, CRUISE_ALTITUDE, cruiseBlend), wp.z);
+
+      // Steer around the sun and other worlds with a held detour: once a side is chosen it is kept
+      // until the straight line is clear again, so the ship never ping-pongs between two aims.
+      const obstacles: { id: string; c: THREE.Vector3; r: number }[] = [{ id: 'sun', c: ORIGIN, r: SUN.radius + SHIP_RADIUS + 4 }];
       for (const other of worlds) {
         if (other.id === w.id) continue;
         const op = worldPositions.get(other.id);
-        if (op) avoid(op, bodyRadius(other) + SHIP_RADIUS);
+        if (op) obstacles.push({ id: other.id, c: op, r: bodyRadius(other) + SHIP_RADIUS + 3 });
       }
+      const blocks = (o: { c: THREE.Vector3; r: number }, margin: number) => {
+        // Horizontal distance from the obstacle to the segment ship -> aim.
+        const ax = aim.x - pos.x, az = aim.z - pos.z;
+        const len2 = ax * ax + az * az || 1;
+        const u = THREE.MathUtils.clamp(((o.c.x - pos.x) * ax + (o.c.z - pos.z) * az) / len2, 0, 1);
+        const px = pos.x + ax * u - o.c.x, pz = pos.z + az * u - o.c.z;
+        return Math.hypot(px, pz) < o.r + margin && u > 0.02 && u < 0.98;
+      };
+      if (detour.current) {
+        const o = obstacles.find((x) => x.id === detour.current!.id);
+        if (!o || !blocks(o, 4)) detour.current = null; // clear with a margin (hysteresis)
+      }
+      if (!detour.current) {
+        const hit = obstacles
+          .filter((o) => blocks(o, 0))
+          .sort((a, b) => a.c.distanceToSquared(pos) - b.c.distanceToSquared(pos))[0];
+        if (hit) {
+          // Keep to the side of the line the ship is already on.
+          const cross = (aim.x - pos.x) * (hit.c.z - pos.z) - (aim.z - pos.z) * (hit.c.x - pos.x);
+          detour.current = { id: hit.id, side: cross >= 0 ? -1 : 1 };
+        }
+      }
+      if (detour.current) {
+        const o = obstacles.find((x) => x.id === detour.current!.id)!;
+        // Aim at a point beside the obstacle, perpendicular to the direction of travel.
+        const dx = aim.x - pos.x, dz = aim.z - pos.z;
+        const dl = Math.hypot(dx, dz) || 1;
+        const side = detour.current.side;
+        aim.set(o.c.x + (-dz / dl) * side * (o.r + 8), CRUISE_ALTITUDE, o.c.z + (dx / dl) * side * (o.r + 8));
+      }
+
+      // Turn rate ramps up after departure instead of snapping to full speed.
+      turnRamp.current = Math.min(1, turnRamp.current + dt * 1.4);
       lookQuat(pos, aim, tmpQ);
-      q.rotateTowards(tmpQ, 1.5 * dt);
+      q.rotateTowards(tmpQ, AUTOPILOT_TURN * turnRamp.current * dt);
 
       const desiredSpeed = THREE.MathUtils.clamp((dist - r) * 0.85, 3, 40);
       shipState.speed += (desiredSpeed - shipState.speed) * (1 - Math.exp(-2.2 * dt));
       fwd.copy(FWD).applyQuaternion(q);
       vel.copy(fwd).multiplyScalar(shipState.speed);
       pos.addScaledVector(vel, dt);
-      collide(pos, vel, t, w.id);
+      // Worlds and the sun are still solid, but the autopilot threads the belts without bumping rocks.
+      collide(pos, vel, t, w.id, false);
       throttle = THREE.MathUtils.clamp(shipState.speed / 40, 0.15, 1);
       flybys(pos);
       checkComet(pos);
       updateWarp(pos, fwd, w.id, dt);
 
       if (dist < r + 2.5 && !shipState.warping) capture(w, pos, t);
-      input.lookDX = input.lookDY = 0;
     } else {
       // Manual flight (also the fallback if a target world is not in the scene)
       if (s.target) s.setTarget(null);
       shipState.targetDistance = -1;
-      const yawAngle = input.yaw * 1.9 * dt - input.lookDX;
-      const pitchAngle = input.pitch * 1.4 * dt - input.lookDY;
-      input.lookDX = input.lookDY = 0;
-      yawRate = yawAngle / dt;
+      lastTarget.current = null;
+      // Look drags arrive in uneven bursts; apply them as a smooth stream instead of per-frame jumps.
+      const k = 1 - Math.exp(-LOOK_SMOOTHING * dt);
+      const lookX = input.lookDX * k;
+      const lookY = input.lookDY * k;
+      input.lookDX -= lookX;
+      input.lookDY -= lookY;
+      const yawAngle = input.yaw * 1.9 * dt - lookX;
+      const pitchAngle = input.pitch * 1.4 * dt - lookY;
 
       q.multiply(tmpQ.setFromAxisAngle(UP, yawAngle));
       fwd.copy(FWD).applyQuaternion(q);
@@ -409,11 +465,22 @@ export function Ship() {
       g.position.copy(pos);
       g.quaternion.copy(q);
     }
-    smoothYaw.current += (yawRate - smoothYaw.current) * Math.min(1, dt * 5);
-    if (body.current) {
-      const orbitBank = s.phase === 'orbiting' ? -0.35 : 0;
-      body.current.rotation.z = THREE.MathUtils.clamp(-smoothYaw.current * 0.35 + orbitBank, -0.7, 0.7);
+    // Bank into turns. The turn rate is measured from the heading itself (so every mode banks the same
+    // way), low-pass filtered, and the roll follows a critically damped spring: it can lean, never flutter.
+    const hf = tmpD.copy(FWD).applyQuaternion(q);
+    const heading = Math.atan2(hf.x, -hf.z);
+    if (lastHeading.current !== null && dt > 0) {
+      let dh = heading - lastHeading.current;
+      if (dh > Math.PI) dh -= Math.PI * 2;
+      if (dh < -Math.PI) dh += Math.PI * 2;
+      turnRate.current += (dh / dt - turnRate.current) * (1 - Math.exp(-6 * dt));
     }
+    lastHeading.current = heading;
+    const bankTarget = THREE.MathUtils.clamp(turnRate.current * 0.26 + (s.phase === 'orbiting' ? -0.25 : 0), -0.4, 0.4);
+    const STIFF = 30;
+    bankVel.current += (STIFF * (bankTarget - shipState.bank) - 2 * Math.sqrt(STIFF) * bankVel.current) * dt;
+    shipState.bank += bankVel.current * dt;
+    if (body.current) body.current.rotation.z = shipState.bank;
     const flicker = 0.9 + Math.sin(t * 40) * 0.05 + Math.sin(t * 23) * 0.05;
     const glow = throttle + shipState.warpCharge * 0.8;
     if (engine.current) engine.current.scale.setScalar((0.5 + glow * 0.9) * flicker);

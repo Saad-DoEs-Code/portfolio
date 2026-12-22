@@ -1,26 +1,66 @@
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Scene } from '@/scene/Scene';
 import { LaunchScreen } from '@/ui/LaunchScreen';
 import { HUD } from '@/ui/HUD';
 import { SectionPanel } from '@/ui/SectionPanel';
 import { GamePlayer } from '@/ui/GamePlayer';
+import { ClassicView, canUseWebGL } from '@/ui/ClassicView';
 import { useKeyboard } from '@/hooks/useKeyboard';
+import { useHistorySync } from '@/hooks/useHistorySync';
 import { useAudioSync } from '@/audio/useAudioSync';
-import { useEffect } from 'react';
 import { useContent } from '@/store/useContent';
+import { useLayoutModeSync } from '@/store/useLayoutMode';
+
+/** If the 3D view fails to start (lost or refused GPU context), fall back instead of a blank page. */
+class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn('3D view failed, switching to the classic view:', error);
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+const NO_WEBGL = 'Your browser has 3D graphics (WebGL) turned off, so here is the plain version of the site.';
+const FAILED = 'The 3D view could not start on this device, so here is the plain version of the site.';
 
 export default function App() {
-  useKeyboard();
-  useAudioSync();
+  const [classic, setClassic] = useState<string | null>(() => (canUseWebGL() ? null : NO_WEBGL));
+  useLayoutModeSync();
   useEffect(() => {
     void useContent.getState().load();
   }, []);
+  if (classic) return <ClassicApp reason={classic} />;
+  return <SpaceApp onFail={() => setClassic(FAILED)} />;
+}
+
+function SpaceApp({ onFail }: { onFail: () => void }) {
+  useKeyboard();
+  useAudioSync();
+  useHistorySync();
   return (
     <>
-      <Scene />
+      <SceneBoundary onFail={onFail}>
+        <Scene />
+      </SceneBoundary>
       <HUD />
       <SectionPanel />
       <GamePlayer />
       <LaunchScreen />
+    </>
+  );
+}
+
+function ClassicApp({ reason }: { reason: string }) {
+  return (
+    <>
+      <ClassicView reason={reason} />
+      <GamePlayer />
     </>
   );
 }

@@ -15,10 +15,13 @@
   --radius: 3px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 * { box-sizing: border-box; }
 
+:root { --panel-w: clamp(380px, 38vw, 560px); }
 html, body, #root {
   margin: 0;
   height: 100%;
@@ -38,7 +41,8 @@ a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--
 a:hover { text-decoration-color: var(--accent); }
 button { font-family: inherit; font-size: inherit; color: inherit; }
 
-.canvas-root { position: fixed; inset: 0; }
+.canvas-root { position: fixed; inset: 0; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.hud { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .canvas-root canvas { display: block; outline: none; }
 
 h1, h2, h3, h4 {
@@ -210,7 +214,6 @@ body[data-docked='1'] .brand .role { display: none; }
 .warp-hint .bar i { width: 7px; height: 8px; background: var(--line-strong); }
 .warp-hint .bar i.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 .nav button.secret b::before { box-shadow: 0 0 8px var(--swatch); }
-.touch-controls button.warp { border-color: var(--accent); color: var(--accent); }
 
 /* Compass */
 .compass { width: min(380px, 60vw); height: 42px; justify-self: center; overflow: hidden; }
@@ -349,38 +352,71 @@ body[data-docked='1'] .brand .role { display: none; }
 .help td:first-child { color: var(--ink); font-family: var(--mono); font-size: 12px; width: 44%; }
 .help p { color: var(--ink-3); font-size: 13px; margin: 0.8rem 0 0; }
 
-/* ---------- Touch controls ---------- */
-.touch-controls {
+/* ---------- Touch controls: left stick, right buttons ---------- */
+.touch-controls { position: absolute; inset: 0; pointer-events: none; }
+.touch-controls > * { pointer-events: auto; }
+.joystick {
   position: absolute;
-  right: 1.25rem;
-  bottom: calc(8rem + var(--safe-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  align-items: flex-end;
-}
-.touch-controls button {
-  width: 62px; height: 62px;
+  left: calc(1.4rem + var(--safe-left));
+  bottom: calc(1.6rem + var(--safe-bottom));
+  width: 132px; height: 132px;
   border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  background: rgba(20, 17, 29, 0.8);
-  color: var(--ink);
-  font-family: var(--display);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  user-select: none;
-  -webkit-user-select: none;
   touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  display: grid; place-items: center;
 }
-.touch-controls button:active { background: var(--accent); color: #1a1206; border-color: var(--accent); }
+.joystick-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: radial-gradient(circle, rgba(20, 17, 29, 0.25) 0%, rgba(20, 17, 29, 0.55) 70%);
+}
+.joystick-ring::before, .joystick-ring::after {
+  content: ''; position: absolute; left: 50%; width: 0; height: 0; margin-left: -5px;
+  border-left: 5px solid transparent; border-right: 5px solid transparent;
+}
+.joystick-ring::before { top: 8px; border-bottom: 6px solid var(--ink-3); }
+.joystick-ring::after { bottom: 8px; border-top: 6px solid var(--ink-3); }
+.joystick-knob {
+  position: relative; width: 56px; height: 56px; border-radius: 50%;
+  background: rgba(235, 229, 216, 0.16); border: 1px solid var(--ink-2);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s ease-out;
+  pointer-events: none;
+}
+.joystick.active .joystick-knob { transition: none; background: rgba(235, 229, 216, 0.26); }
+.joystick.boost .joystick-knob { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 16px var(--accent); }
+.joystick.boost .joystick-ring::before { border-bottom-color: var(--accent); }
+
+.touch-buttons {
+  position: absolute;
+  right: calc(1.4rem + var(--safe-right));
+  bottom: calc(1.6rem + var(--safe-bottom));
+  display: flex; flex-direction: column-reverse; align-items: center; gap: 0.75rem;
+}
+.touch-buttons button {
+  width: 72px; height: 72px; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: rgba(20, 17, 29, 0.72);
+  color: var(--ink); font-family: var(--display); font-size: 15px; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none;
+}
+.touch-buttons button.warp { width: 60px; height: 60px; border-color: var(--accent); color: var(--accent); animation: fadein 0.2s ease; }
+.touch-buttons button:active { background: var(--accent); color: #1a1206; border-color: var(--accent); }
+.touch-hint {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(10.5rem + var(--safe-bottom));
+  width: max-content; max-width: calc(100vw - 2rem);
+  padding: 0.55rem 0.9rem; border-radius: var(--radius);
+  background: rgba(20, 17, 29, 0.9); border: 1px solid var(--line-strong);
+  font-size: 13px; color: var(--ink-2); text-align: center;
+}
+.touch-hint b { color: var(--ink); font-weight: 600; }
 
 /* ---------- Datapad (section panel) ---------- */
 .panel-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: flex-end; pointer-events: none; }
 .panel {
   pointer-events: auto;
-  width: min(540px, 100vw);
+  width: var(--panel-w);
   height: 100%;
   background: rgba(20, 17, 29, 0.96);
   border-left: 1px solid var(--line-strong);
@@ -562,93 +598,154 @@ body[data-docked='1'] .brand .role { display: none; }
 .scrape-result summary { cursor: pointer; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 .scrape-result details ul { padding-left: 1.1rem; margin: 0.4rem 0; }
 
-/* Keep the top-right actions and compass clear of the open datapad on desktop. */
-@media (min-width: 761px) {
-  body[data-docked='1'] .hud-top { right: calc(min(540px, 100vw) + 1.25rem); }
-  body[data-docked='1'] .hud-bottom { right: calc(min(540px, 100vw) + 1.25rem); }
+/* ---------- Side datapad (wide landscape screens) ---------- */
+/* Keep the top bar and instruments clear of the open panel. */
+body[data-panel='side'][data-docked='1'] .hud-top,
+body[data-panel='side'][data-docked='1'] .hud-bottom { right: calc(var(--panel-w) + 1.25rem); }
+body[data-docked='1'] .status-line { display: none; }
+body[data-panel='side'][data-docked='1'] .compass { width: min(300px, calc(100vw - var(--panel-w) - 24rem)); }
+
+/* ---------- Bottom-sheet datapad (phones, tablets in portrait, small windows) ---------- */
+.panel-backdrop.sheet { align-items: flex-end; justify-content: center; }
+.panel.sheet {
+  width: min(100vw, 760px);
+  border-left: 0;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 14px 14px 0 0;
+  background: rgba(20, 17, 29, 0.97);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+  transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: sheetin 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: hidden;
+}
+@keyframes sheetin { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+.panel.sheet .panel-head { padding: 0 1.25rem; touch-action: none; cursor: grab; }
+.sheet-handle {
+  display: flex; justify-content: center; align-items: center;
+  width: 100%; height: 44px; padding: 0; margin: 0 0 -10px;
+  background: none; border: 0; cursor: grab;
+}
+.sheet-handle i { width: 44px; height: 5px; border-radius: 3px; background: var(--line-strong); }
+.panel.sheet .panel-head .row { min-height: 44px; }
+.panel.sheet .panel-head h2 { font-size: 2rem; margin-top: 0; }
+.panel.sheet .panel-head p { font-size: 14px; }
+.panel.sheet .panel-head .meta { display: none; }
+.panel.sheet .tabs { margin-top: 0.6rem; margin-left: -1.25rem; margin-right: -1.25rem; padding: 0 0.75rem; }
+.panel.sheet .panel-body { padding: 1.1rem 1.25rem calc(1.5rem + var(--safe-bottom)); overscroll-behavior: contain; touch-action: pan-y; }
+.panel.sheet.snap-peek .panel-body { visibility: hidden; }
+/* Short screens (phones held sideways): a tighter header. */
+@media (max-height: 520px) {
+  .panel.sheet .panel-head p { display: none; }
+  .panel.sheet .panel-head h2 { font-size: 1.6rem; }
+  .panel.sheet .eyebrow { display: none; }
+  .panel.sheet .panel-head .row { justify-content: flex-end; min-height: 0; margin-top: -34px; }
+  .panel.sheet .sheet-handle { width: calc(100% - 8rem); }
 }
 
-/* ---------- Responsive ---------- */
-/* ---------- Phones: portrait (narrow) and landscape (short) ---------- */
-@media (max-width: 760px), (max-height: 520px) {
-  /* Top bar: name and the three action buttons, at full touch size. */
-  .hud-top { grid-template-columns: 1fr auto; left: 0.75rem; right: 0.75rem; }
-  .brand .role { display: none; }
-  .hud-actions .btn.icon { width: 44px; height: 44px; font-size: 12px; }
+/* ---------- Compact HUD (touch devices, small windows) ---------- */
+body[data-hud='compact'] .hud-top { grid-template-columns: 1fr auto; left: 0.75rem; right: 0.75rem; top: calc(0.6rem + var(--safe-top)); }
+body[data-hud='compact'] .brand .role { display: none; }
+body[data-hud='compact'] .hud-actions .btn.icon { width: 44px; height: 44px; font-size: 12px; }
+body[data-hud='compact'] .compass,
+body[data-hud='compact'] .minimap { display: none; }
+/* Warp hint floats in the middle of the sky, above the thumbs. */
+body[data-hud='compact'] .hud-center { position: absolute; left: 0; right: 0; top: calc(9.4rem + var(--safe-top)); pointer-events: none; }
 
-  /* No room for the compass or system map; the destination bar and readouts replace them. */
-  .compass, .minimap { display: none; }
-  .hud-center { position: absolute; left: 0; right: 0; top: calc(6.2rem + var(--safe-top)); pointer-events: none; }
+/* Readouts: a compact strip under the top bar. */
+body[data-hud='compact'] .hud-bottom { top: calc(3.6rem + var(--safe-top)); bottom: auto; left: 0.75rem; right: 0.75rem; justify-content: center; }
+body[data-hud='compact'] .readouts {
+  display: flex; flex-wrap: nowrap; gap: 0.9rem; min-width: 0; max-width: 100%;
+  padding: 0.3rem 0.75rem; font-size: 11px; overflow: hidden; white-space: nowrap;
+}
+body[data-hud='compact'] .readouts .caption { display: none; }
+body[data-hud='compact'] .readouts .ro { display: flex; gap: 0.35rem; align-items: baseline; min-width: 0; }
+body[data-hud='compact'] .readouts .ro[data-k="heading"],
+body[data-hud='compact'] .readouts .ro[data-k="core"],
+body[data-hud='compact'] .readouts .ro[data-k="comet"],
+body[data-hud='compact'] .readouts .ro[data-k="ore"] { display: none; }
+body[data-hud='compact'] .readouts .ro[data-k="dest"] b { overflow: hidden; text-overflow: ellipsis; max-width: 9.5rem; }
 
-  /* Readouts: one compact strip under the top bar, key values only. */
-  .hud-bottom { top: calc(3.9rem + var(--safe-top)); bottom: auto; left: 0.75rem; right: 0.75rem; justify-content: center; }
-  .readouts {
-    display: flex; flex-wrap: nowrap; gap: 0.9rem; min-width: 0; max-width: 100%;
-    padding: 0.4rem 0.75rem; font-size: 11px; overflow: hidden; white-space: nowrap;
-  }
-  .readouts .caption { display: none; }
-  .readouts .ro { display: flex; gap: 0.35rem; align-items: baseline; min-width: 0; }
-  .readouts .ro[data-k="heading"], .readouts .ro[data-k="core"], .readouts .ro[data-k="comet"], .readouts .ro[data-k="ore"] { display: none; }
-  .readouts .ro[data-k="dest"] b { overflow: hidden; text-overflow: ellipsis; max-width: 9.5rem; }
+/* Destinations: a scrollable row of chips at the top, away from the thumbs. */
+body[data-hud='compact'] .nav {
+  left: 0; right: 0; top: calc(5.6rem + var(--safe-top)); bottom: auto; transform: none; max-width: none;
+  flex-direction: row; flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
+  padding: 0 0.75rem; border-left: 0;
+  scroll-snap-type: x proximity;
+}
+body[data-hud='compact'] .nav::-webkit-scrollbar { display: none; }
+body[data-hud='compact'] .nav button {
+  flex: none; display: flex; align-items: center; min-width: 0; min-height: 44px; margin: 0;
+  padding: 0 0.95rem; border: 1px solid var(--line-strong); border-radius: 22px;
+  background: rgba(20, 17, 29, 0.78); scroll-snap-align: start;
+}
+body[data-hud='compact'] .nav button .idx,
+body[data-hud='compact'] .nav button span { display: none; }
+body[data-hud='compact'] .nav button b { font-size: 16px; }
+body[data-hud='compact'] .nav button:hover,
+body[data-hud='compact'] .nav button.hovered { transform: none; border-color: var(--ink-2); }
+body[data-hud='compact'] .nav button.active { border-color: var(--accent); color: var(--accent); }
+body[data-hud='compact'] .nav button.docked { border-color: var(--ink); }
 
-  /* Destinations: one scrollable bar along the bottom with real buttons. */
-  .nav {
-    left: 0; right: 0; top: auto; bottom: 0; transform: none; max-width: none;
-    flex-direction: row; flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
-    padding: 0.6rem 0.75rem calc(0.6rem + var(--safe-bottom));
-    border-left: 0;
-    background: linear-gradient(0deg, rgba(11, 9, 20, 0.92), rgba(11, 9, 20, 0.6) 70%, transparent);
-  }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav button {
-    flex: none; display: flex; align-items: center; min-width: 0; min-height: 44px; margin: 0;
-    padding: 0 0.95rem; border: 1px solid var(--line-strong); border-radius: var(--radius);
-    background: rgba(20, 17, 29, 0.85);
-  }
-  .nav button .idx, .nav button span { display: none; }
-  .nav button b { font-size: 17px; }
-  .nav button:hover, .nav button.hovered { transform: none; border-color: var(--ink-2); }
-  .nav button.active { border-color: var(--accent); color: var(--accent); }
-  .nav button.docked { border-color: var(--ink); }
+/* Status: a single line at the bottom centre, between the stick and the buttons. */
+body[data-hud='compact'] .status-line {
+  left: 0.75rem; right: 0.75rem;
+  bottom: calc(1rem + var(--safe-bottom));
+  text-align: center; font-size: 10px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+/* With the stick and buttons at the bottom, the status sits just above them. */
+body[data-hud='compact'][data-input='touch'] .status-line { bottom: calc(1.6rem + 132px + 0.75rem + var(--safe-bottom)); }
+body[data-hud='compact'][data-input='touch'] .touch-hint { bottom: calc(1.6rem + 132px + 2.6rem + var(--safe-bottom)); }
+body[data-hud='compact'] .toast { top: calc(9rem + var(--safe-top)); }
+body[data-hud='compact'] .help { top: calc(3.6rem + var(--safe-top)); right: 0.75rem; max-height: calc(100vh - 14rem); overflow-y: auto; z-index: 2; }
 
-  /* Status line sits just above the destination bar; Fire/Thrust on the right above it. */
-  .status-line {
-    left: 0.75rem; right: 0.75rem; bottom: calc(4.6rem + var(--safe-bottom));
-    text-align: center; font-size: 11px; overflow: hidden; text-overflow: ellipsis;
-  }
-  .touch-controls { right: 0.75rem; bottom: calc(6.4rem + var(--safe-bottom)); }
-  .touch-controls button { width: 60px; height: 60px; }
-  .help { top: auto; bottom: calc(6.4rem + var(--safe-bottom)); right: 0.75rem; max-height: 55vh; overflow-y: auto; }
+/* Phones held sideways: stack less, use the width. */
+@media (max-height: 520px) {
+  body[data-hud='compact'] .hud-top { grid-template-columns: auto 1fr auto; }
+  body[data-hud='compact'] .hud-bottom { top: calc(0.6rem + var(--safe-top)); left: 6rem; right: 10rem; }
+  body[data-hud='compact'] .nav { top: calc(3.6rem + var(--safe-top)); }
+  body[data-hud='compact'] .hud-center { top: calc(6.8rem + var(--safe-top)); }
+  body[data-hud='compact'] .toast { top: calc(6.8rem + var(--safe-top)); }
+  .joystick { width: 116px; height: 116px; bottom: calc(1rem + var(--safe-bottom)); }
+  .touch-buttons { flex-direction: row; bottom: calc(1rem + var(--safe-bottom)); }
+  .touch-buttons button { width: 64px; height: 64px; }
+  body[data-hud='compact'][data-input='touch'] .status-line { left: calc(2rem + 116px); right: calc(2rem + 140px); bottom: calc(1.2rem + var(--safe-bottom)); }
+  body[data-hud='compact'][data-input='touch'] .touch-hint { bottom: auto; top: calc(6.8rem + var(--safe-top)); }
+}
 
-  /* Datapad fills the screen; buttons and tabs at touch size. */
-  .panel { width: 100vw; background: rgba(20, 17, 29, 0.98); }
-  .panel-head { padding-left: 1.25rem; padding-right: 1.25rem; }
-  .panel-head h2 { font-size: 2.4rem; }
-  .panel-body { padding-left: 1.25rem; padding-right: 1.25rem; }
-  .tabs button { min-height: 44px; font-size: 12px; }
-  .chat-input input, .chat-input .btn { min-height: 44px; }
-  .btn.small { min-height: 44px; padding: 0.3rem 0.85rem; }
-  .menu-list button { min-height: 48px; }
-  .filters button { min-height: 36px; }
+/* While a section is open, only the top bar stays; the sky above the sheet shows the world. */
+body[data-hud='compact'][data-docked='1'] .nav,
+body[data-hud='compact'][data-docked='1'] .hud-bottom,
+body[data-hud='compact'][data-docked='1'] .hud-center { display: none; }
+body[data-panel='sheet'][data-docked='1'] .hud-top .brand { visibility: hidden; }
 
-  /* iPhones zoom the page into any text field under 16px; keep inputs at 16px. */
-  .chat-input input, .form input, .form textarea { font-size: 16px; }
+/* Content inside the datapad at touch size, on any touch screen or narrow panel. */
+body[data-input='touch'] .tabs button,
+body[data-panel='sheet'] .tabs button { min-height: 44px; font-size: 12px; }
+body[data-input='touch'] .btn.small,
+body[data-panel='sheet'] .btn.small { min-height: 44px; padding: 0.3rem 0.85rem; }
+body[data-input='touch'] .chat-input input,
+body[data-input='touch'] .chat-input .btn { min-height: 44px; }
+body[data-input='touch'] .filters button { min-height: 36px; }
+body[data-input='touch'] .menu-list button { min-height: 48px; }
+/* iPhones zoom the page into any text field under 16px; keep inputs at 16px. */
+body[data-input='touch'] .chat-input input,
+body[data-input='touch'] .form input,
+body[data-input='touch'] .form textarea { font-size: 16px; }
 
+@media (max-width: 760px) {
   .timeline > li { grid-template-columns: 1fr; gap: 0.2rem; }
   .skills dl { grid-template-columns: 1fr; }
   .skills dd { border-top: 0; padding-top: 0; }
   .menu { background: linear-gradient(180deg, rgba(11, 9, 20, 0.2) 0%, rgba(11, 9, 20, 0.9) 45%); }
-
-  /* While a section is open the HUD underneath is just noise. */
-  body[data-docked='1'] .nav,
-  body[data-docked='1'] .touch-controls,
-  body[data-docked='1'] .status-line,
-  body[data-docked='1'] .hud-bottom,
-  body[data-docked='1'] .hud-center,
-  body[data-docked='1'] .hud-top { display: none; }
+}
+/* The side panel is narrow on mid-size screens: stack two-column blocks there too. */
+@media (max-width: 1300px) {
+  .panel.side .skills dl { grid-template-columns: 1fr; }
+  .panel.side .skills dd { border-top: 0; padding-top: 0; }
 }
 
-/* Landscape phones: very little height, so tighten the menu and the datapad header. */
+/* Landscape phones: very little height, so tighten the main menu. */
 @media (max-height: 520px) {
   .menu { justify-content: center; background: linear-gradient(100deg, rgba(11, 9, 20, 0.95) 0%, rgba(11, 9, 20, 0.75) 50%, rgba(11, 9, 20, 0.1) 85%); }
   .menu-title { font-size: clamp(2.6rem, 14vh, 5rem); }
@@ -656,14 +753,24 @@ body[data-docked='1'] .brand .role { display: none; }
   .menu-list { margin-bottom: 0.6rem; }
   .menu-list button { font-size: 1.4rem; min-height: 44px; padding-top: 0.1rem; padding-bottom: 0.1rem; }
   .menu-top { display: none; }
-  .panel-head { padding-top: calc(0.7rem + var(--safe-top)); }
-  .panel-head h2 { font-size: 1.9rem; }
-  .panel-head p { display: none; }
-  .touch-controls { flex-direction: row; bottom: calc(4.6rem + var(--safe-bottom)); }
-  .touch-controls button { width: 56px; height: 56px; }
-  .status-line { right: calc(0.75rem + 140px); text-align: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .status-line, .toast { animation: none; }
+  .panel, .panel.sheet, .status-line, .toast, .touch-hint { animation: none; }
+  .panel.sheet { transition: none; }
 }
+
+/* ---------- Classic view (no WebGL): the same content as a plain page ---------- */
+body[data-classic='1'] { touch-action: auto; overflow: auto; }
+body[data-classic='1'] #root { height: auto; min-height: 100%; }
+.classic { max-width: 880px; margin: 0 auto; padding: calc(1.5rem + var(--safe-top)) 1.25rem 0; }
+.classic-head .brand { margin-bottom: 0.5rem; }
+.classic-note { color: var(--ink-3); font-size: 13px; margin: 0 0 1rem; }
+.classic-head .tabs a {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem;
+  font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent;
+}
+.classic-head .tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
+.classic-body { overflow: visible; padding-left: 0; padding-right: 0; }
+.classic-body > h2 { font-size: 2.6rem; margin: 0.5rem 0 0.2rem; }

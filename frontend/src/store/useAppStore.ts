@@ -53,7 +53,8 @@ interface AppState {
 
 const isTouchDevice =
   typeof window !== 'undefined' &&
-  (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window);
+  // The primary pointer decides: a touchscreen laptop driven by its trackpad keeps the desktop HUD.
+  !!window.matchMedia?.('(pointer: coarse)').matches;
 
 const autoQuality = (): Quality => {
   if (typeof navigator === 'undefined') return 'high';

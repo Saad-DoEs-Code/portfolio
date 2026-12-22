@@ -564,7 +564,8 @@ export const controlsHelp = {
   ],
   touch: [
     ['Tap a world', 'Autopilot there'],
-    ['Drag', 'Look around'],
-    ['Buttons', 'Thrust, fire, and warp when a world is ahead'],
+    ['Left stick', 'Up to fly, sideways to turn, push fully up to boost'],
+    ['Second finger', 'Drag anywhere to look around'],
+    ['Fire / Warp', 'Hold; warp appears when a world is ahead'],
   ],
 };

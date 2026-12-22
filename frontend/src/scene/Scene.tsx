@@ -48,25 +48,27 @@ export function Scene() {
   useEffect(() => {
     document.body.dataset.quality = quality;
   }, [quality]);
-  const dragging = useRef(false);
-  const last = useRef({ x: 0, y: 0 });
+  // Look drags, tracked per pointer so two fingers (joystick thumb + look finger, or two look
+  // fingers) never mix their positions. Only pointers that start on the 3D view count.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    dragging.current = true;
-    last.current = { x: e.clientX, y: e.clientY };
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragging.current) return;
-    const dx = e.clientX - last.current.x;
-    const dy = e.clientY - last.current.y;
-    last.current = { x: e.clientX, y: e.clientY };
-    const sens = e.pointerType === 'touch' ? 0.0045 : 0.0032;
+    const last = pointers.current.get(e.pointerId);
+    if (!last) return;
+    const dx = e.clientX - last.x;
+    const dy = e.clientY - last.y;
+    last.x = e.clientX;
+    last.y = e.clientY;
+    const sens = e.pointerType === 'touch' ? 0.0042 : 0.0030;
     input.lookDX += dx * sens;
     input.lookDY += dy * sens;
   };
-  const endDrag = () => {
-    dragging.current = false;
+  const endDrag = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
   };
 
   return (

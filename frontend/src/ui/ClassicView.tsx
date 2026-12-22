@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import type { SectionId } from '@/data/portfolio';
+import { useContent } from '@/store/useContent';
+import { useVisibleWorlds } from '@/store/useAppStore';
+import { sectionFromHash } from '@/hooks/useHistorySync';
+import { SideProjectsSection } from './sections/SideProjectsSection';
+import { LabSection } from './sections/LabSection';
+import { AboutSection } from './sections/AboutSection';
+import { ProjectsSection } from './sections/ProjectsSection';
+import { SkillsSection } from './sections/SkillsSection';
+import { ExperienceSection } from './sections/ExperienceSection';
+import { ArcadeSection } from './sections/ArcadeSection';
+
+const BODIES: Record<SectionId, () => JSX.Element> = {
+  about: AboutSection,
+  projects: ProjectsSection,
+  skills: SkillsSection,
+  experience: ExperienceSection,
+  arcade: ArcadeSection,
+  lab: LabSection,
+  vault: SideProjectsSection,
+};
+
+/** True when this browser can create a WebGL context at all. */
+export function canUseWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The whole portfolio without the 3D solar system, for browsers where WebGL is off or broken
+ * (locked-down work machines, old phones, some remote desktops). Same content, plain page.
+ */
+export function ClassicView({ reason }: { reason: string }) {
+  const profile = useContent((s) => s.profile);
+  const visible = useVisibleWorlds();
+  const [id, setId] = useState<SectionId>(() => sectionFromHash() ?? 'about');
+  const world = visible.find((w) => w.id === id) ?? visible[0];
+
+  useEffect(() => {
+    document.body.dataset.classic = '1';
+    const onHash = () => setId(sectionFromHash() ?? 'about');
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      delete document.body.dataset.classic;
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, []);
+
+  const Body = BODIES[world.id];
+  return (
+    <div className="classic">
+      <header className="classic-head">
+        <div className="brand">
+          <span className="name">{profile.name}</span>
+          <span className="role">{profile.title}</span>
+        </div>
+        <p className="classic-note">{reason}</p>
+        <nav className="tabs" role="tablist">
+          {visible.map((w) => (
+            <a
+              key={w.id}
+              role="tab"
+              href={`#${w.id}`}
+              aria-selected={w.id === world.id}
+              className={w.id === world.id ? 'active' : ''}
+            >
+              {w.label.split(' & ')[0]}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main className="panel-body classic-body" key={world.id}>
+        <h2>{world.label}</h2>
+        <p className="muted">{world.tagline}</p>
+        <Body />
+      </main>
+    </div>
+  );
+}

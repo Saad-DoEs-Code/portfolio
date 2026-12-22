@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { controlsHelp, type SectionId } from '@/data/portfolio';
 import { useContent } from '@/store/useContent';
 import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
-import { input } from '@/store/shipState';
+import { TouchControls } from './TouchControls';
 import { audio } from '@/audio/AudioEngine';
 import { useInstruments, MiniMap, Compass, Readouts, WarpIndicator } from './Instruments';
 
@@ -54,11 +54,14 @@ export function HUD() {
       : targetWorld
         ? `autopilot · ${targetWorld.name}`
         : isTouch
-          ? 'manual · tap a world'
+          ? 'manual · stick to fly, tap a world'
           : 'manual · H for controls';
 
   const go = (id: SectionId) => {
-    if (docked === id) return;
+    if (docked === id) {
+      if (phase === 'orbiting') useAppStore.getState().setPhase('docked');
+      return;
+    }
     audio.playBlip();
     setTarget(id);
   };
@@ -129,37 +132,7 @@ export function HUD() {
       <div className="status-line">{status}</div>
       {toast && toastVisible && <div className="toast" key={toast.at}>{toast.text}</div>}
 
-      {isTouch && (
-        <div className="touch-controls">
-          {snap.aimedWorld && !snap.warping && (
-            <button
-              className="warp"
-              onPointerDown={(e) => { e.preventDefault(); input.warp = true; }}
-              onPointerUp={() => { input.warp = false; }}
-              onPointerCancel={() => { input.warp = false; }}
-              onPointerLeave={() => { input.warp = false; }}
-            >
-              warp
-            </button>
-          )}
-          <button
-            onPointerDown={(e) => { e.preventDefault(); input.fire = true; }}
-            onPointerUp={() => { input.fire = false; }}
-            onPointerCancel={() => { input.fire = false; }}
-            onPointerLeave={() => { input.fire = false; }}
-          >
-            fire
-          </button>
-          <button
-            onPointerDown={(e) => { e.preventDefault(); input.forward = 1; }}
-            onPointerUp={() => { input.forward = 0; }}
-            onPointerCancel={() => { input.forward = 0; }}
-            onPointerLeave={() => { input.forward = 0; }}
-          >
-            thrust
-          </button>
-        </div>
-      )}
+      {isTouch && phase !== 'docked' && <TouchControls canWarp={!!snap.aimedWorld && !snap.warping} />}
     </div>
   );
 }
