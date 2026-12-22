@@ -27,7 +27,7 @@ ports 80/443 if a firewall is already on, and only restarts its own service.
 **Run the read-only inspection first** and send the output to Claude:
 
 ```bash
-cd /srv/portfolio && sudo bash deploy/inspect.sh
+sudo bash /srv/portfolio/deploy/inspect.sh
 ```
 
 It reports the OS, memory, which programs use which ports, nginx sites, certificates, firewall and
@@ -138,8 +138,12 @@ sudo systemctl restart portfolio
 On your PC: `git add . && git commit -m "..." && git push`. Then on the server:
 
 ```bash
-cd /srv/portfolio && sudo bash deploy/update.sh
+sudo bash /srv/portfolio/deploy/update.sh
 ```
+
+Use full paths like this: after setup, `/srv/portfolio` belongs to the `portfolio` user and nginx's group, so
+your own login can't `cd` into it (that's intended). The script pulls the code itself, as the right user.
+To pull by hand: `sudo -u portfolio env HOME=/srv/portfolio git -C /srv/portfolio pull`.
 
 It backs up first, pulls, installs, migrates, rebuilds and restarts. Content you edit in the live admin is
 not touched by updates: from now on, **edit content on the live admin**, not locally.
