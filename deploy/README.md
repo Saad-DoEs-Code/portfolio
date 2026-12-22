@@ -16,6 +16,23 @@ Budget about 30 minutes the first time.
 - **Domain.** You need one, e.g. from Namecheap, Porkbun or Cloudflare.
 - **Groq key.** Have it ready; it goes on the server, never in git.
 
+## Installing next to another site
+
+The setup is built to share a server safely. Before it changes anything it checks that nginx (not
+Apache, Caddy or Docker) serves ports 80/443, that the names `portfolio` and your domain are not in use,
+that an installed Node.js is new enough, and that DNS points at the server. If any check fails it stops
+and says why. It never edits or removes other nginx sites, never upgrades installed packages, only opens
+ports 80/443 if a firewall is already on, and only restarts its own service.
+
+**Run the read-only inspection first** and send the output to Claude:
+
+```bash
+cd /srv/portfolio && sudo bash deploy/inspect.sh
+```
+
+It reports the OS, memory, which programs use which ports, nginx sites, certificates, firewall and
+runtime versions. It changes nothing and prints no passwords or keys.
+
 ## 1. Get a server
 
 Any provider works. Pick **Ubuntu 24.04**, at least **1 vCPU / 2 GB RAM** (1 GB works; the setup adds swap):
@@ -25,7 +42,14 @@ Note the server's **IP address**.
 
 ## 2. Point the domain at it
 
-At your domain registrar, create an **A record**: host `@`, value = the server IP.
+At your domain registrar, create an **A record**: host `@`, value = the server IP, and a `www` record
+(CNAME to `@`, or another A record).
+
+**Hostinger domains** (nameservers `*.dns-parking.com`): open hPanel → Domains → your domain → DNS / Nameservers.
+Hostinger often adds an **AAAA (IPv6) record** that points to its own parking server. Unless your VPS has that
+exact IPv6 address, **delete the AAAA records** for `@` and `www`, or Let's Encrypt fails and IPv6 visitors
+reach the wrong server. `inspect.sh` shows your server's IPv6, if it has one.
+
 Wait until it resolves (usually minutes):
 
 ```bash
@@ -51,14 +75,15 @@ git push -u origin main
 ssh root@YOUR-SERVER-IP
 git clone https://github.com/YOUR-USER/portfolio.git /srv/portfolio
 cd /srv/portfolio
-sudo bash deploy/setup.sh yourdomain.com you@example.com
+sudo bash deploy/inspect.sh        # read-only; check it before installing
+sudo bash deploy/setup.sh yourdomain.com you@example.com www.yourdomain.com
 ```
 
 For a private repository, `git clone` asks for a username and a GitHub
 [personal access token](https://github.com/settings/tokens) (read-only "Contents" is enough) as the password.
 
-The script installs nginx, Python and Node, creates a `portfolio` user, builds the site, starts it,
-enables the firewall (SSH stays open), and gets a free Let's Encrypt certificate. Passing your email
+The script installs whatever is missing of nginx, Python and Node, creates a `portfolio` user, builds the
+site, starts it, and gets a free Let's Encrypt certificate for every name you list. Passing your email
 accepts Let's Encrypt's terms; they use it for expiry warnings. Certificates renew automatically.
 
 At the end it prints your **admin address**. It is a random path like `/control-1a2b3c4d/` instead of
