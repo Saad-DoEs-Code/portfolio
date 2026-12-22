@@ -20,3 +20,6 @@ frontend/portfolio.cjs
 
 .DS_Store
 Thumbs.db
+
+# Private research notes (client details, do-not-publish lists)
+research/

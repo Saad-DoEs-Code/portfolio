@@ -129,14 +129,16 @@ class World(models.Model):
 
 class Project(Ordered):
     class Engine(models.TextChoices):
+        PYTHON = "Python", "Python"
+        WEB = "Web", "Web"
+        CPP = "C++", "C++"
         UNITY = "Unity", "Unity"
         UNREAL = "Unreal", "Unreal"
-        WEB = "Web", "Web"
         OTHER = "Other", "Other"
 
     slug = models.SlugField(unique=True)
     title = models.CharField(max_length=120)
-    engine = models.CharField(max_length=10, choices=Engine.choices, default=Engine.UNITY)
+    engine = models.CharField("Type", max_length=10, choices=Engine.choices, default=Engine.PYTHON)
     role = models.CharField(max_length=120, blank=True)
     year = models.CharField(max_length=20, blank=True)
     summary = models.TextField()

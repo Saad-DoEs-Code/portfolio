@@ -3,11 +3,11 @@ import type { Project } from '@/data/portfolio';
 import { useContent } from '@/store/useContent';
 import { useAppStore } from '@/store/useAppStore';
 
-const ENGINES: Array<'All' | Project['engine']> = ['All', 'Unity', 'Unreal', 'Web'];
-
 export function ProjectsSection() {
   const projects = useContent((s) => s.projects);
-  const [filter, setFilter] = useState<(typeof ENGINES)[number]>('All');
+  // Filters come from the projects themselves, in the order they first appear.
+  const ENGINES: Array<'All' | Project['engine']> = ['All', ...new Set(projects.map((p) => p.engine))];
+  const [filter, setFilter] = useState<'All' | Project['engine']>('All');
   const setTarget = useAppStore((s) => s.setTarget);
   const list = projects.filter((p) => filter === 'All' || p.engine === filter);
 
