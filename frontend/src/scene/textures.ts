@@ -81,3 +81,86 @@ export function ringTexture(): THREE.Texture {
   ringCache = tex;
   return tex;
 }
+
+let platesCache: THREE.Texture | null = null;
+
+/**
+ * Hull plating: panels of slightly different shades with dark seams and rivet rows. Used as a bump
+ * and roughness map on high quality so metal reads as built, not moulded. Grey, so the paint colour
+ * comes from the material.
+ */
+export function hullPlatesTexture(): THREE.Texture {
+  if (platesCache) return platesCache;
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  ctx.fillStyle = '#9a9a9a';
+  ctx.fillRect(0, 0, w, h);
+  const rows = 4;
+  for (let r = 0; r < rows; r++) {
+    const y0 = (r / rows) * h;
+    let x = -rand() * 60;
+    while (x < w) {
+      const pw = 50 + rand() * 90;
+      const shade = 140 + Math.floor(rand() * 40);
+      ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+      ctx.fillRect(x + 1, y0 + 1, pw - 2, h / rows - 2);
+      // rivets along the panel's top edge
+      ctx.fillStyle = 'rgba(70,70,70,0.9)';
+      for (let rx = x + 6; rx < x + pw - 4; rx += 9) ctx.fillRect(rx, y0 + 4, 1.5, 1.5);
+      x += pw;
+    }
+    ctx.fillStyle = '#3a3a3a';
+    ctx.fillRect(0, y0, w, 1.5);
+  }
+  // fine streaks of wear
+  ctx.globalAlpha = 0.08;
+  for (let i = 0; i < 160; i++) {
+    ctx.fillStyle = rand() > 0.5 ? '#ffffff' : '#000000';
+    ctx.fillRect(rand() * w, rand() * h, 20 + rand() * 60, 1);
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  platesCache = tex;
+  return tex;
+}
+
+let solarCache: THREE.Texture | null = null;
+
+/** Solar array: a grid of dark blue cells with silver gaps. */
+export function solarCellsTexture(): THREE.Texture {
+  if (solarCache) return solarCache;
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#b8bcc8';
+  ctx.fillRect(0, 0, w, h);
+  const cols = 16;
+  const rowsN = 8;
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rowsN; j++) {
+      const g = ctx.createLinearGradient(0, 0, w / cols, h / rowsN);
+      g.addColorStop(0, '#1b2f72');
+      g.addColorStop(1, '#0d1840');
+      ctx.fillStyle = g;
+      ctx.save();
+      ctx.translate((i * w) / cols + 1, (j * h) / rowsN + 1);
+      ctx.fillRect(0, 0, w / cols - 2, h / rowsN - 2);
+      ctx.restore();
+    }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  solarCache = tex;
+  return tex;
+}

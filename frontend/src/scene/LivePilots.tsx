@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { live, duel, now, useLive, EMOTES, INTERP_DELAY, type EchoTrack, type RemotePilot } from '@/net/live';
 import { paintById } from '@/store/progress';
-import { shipState } from '@/store/shipState';
+import { shipState, SHIP_SCALE } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 import { ShipModel } from './ShipModel';
 
@@ -180,7 +180,7 @@ function RemoteShip({ id, paint, name }: { id: string; paint: string; name: stri
   });
 
   return (
-    <group ref={group} visible={false}>
+    <group ref={group} visible={false} scale={SHIP_SCALE}>
       <ShipModel paint={p} bodyRef={body} engineRef={engine} exhaustRef={exhaust} />
       <Html position={[0, 1.6, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
         <div ref={tag} className="pilot-tag" style={{ ['--glow' as string]: p.glow }}>
@@ -268,7 +268,7 @@ function EchoShip({ track, delay }: { track: EchoTrack; delay: number }) {
   });
 
   return (
-    <group ref={group} visible={false}>
+    <group ref={group} visible={false} scale={SHIP_SCALE}>
       <ShipModel paint={p} bodyRef={body} engineRef={engine} exhaustRef={exhaust} ghost />
       <Html position={[0, 1.5, 0]} center zIndexRange={[3, 0]} style={{ pointerEvents: 'none' }}>
         <div ref={tag} className="pilot-tag echo" style={{ display: 'none' }}>
@@ -349,7 +349,7 @@ function Bolts() {
 
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, all.length]} frustumCulled={false}>
-      <cylinderGeometry args={[0.06, 0.06, 2.4, 6]} onUpdate={(g) => g.rotateX(Math.PI / 2)} />
+      <cylinderGeometry args={[0.04, 0.04, 1.5, 6]} onUpdate={(g) => g.rotateX(Math.PI / 2)} />
       <meshBasicMaterial toneMapped={false} transparent opacity={0.95} blending={THREE.AdditiveBlending} depthWrite={false} />
     </instancedMesh>
   );

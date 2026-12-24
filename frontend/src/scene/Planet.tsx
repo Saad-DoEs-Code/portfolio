@@ -7,6 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { audio } from '@/audio/AudioEngine';
 import { planetVertex, planetFragment, atmosphereVertex, atmosphereFragment, ringsFragment } from './shaders/planet';
 import { useOrbit } from './useOrbit';
+import { sharedRock, rockMaterial } from './rockGeometry';
 import { WorldLabel } from './WorldLabel';
 
 const KIND_INDEX: Record<World['kind'], number> = { terra: 0, gas: 1, lava: 2, ice: 3, station: 0 };
@@ -39,16 +40,26 @@ export function useWorldInteraction(world: World) {
   return { onPointerOver, onPointerOut, onClick };
 }
 
+const lodTmp = new THREE.Vector3();
+
 function Moon({ distance, size, speed, offset }: { distance: number; size: number; speed: number; offset: number }) {
   const pivot = useRef<THREE.Group>(null);
+  const high = useAppStore((s) => s.quality === 'high');
+  // A cratered, almost round moon on high quality; the plain ball on low.
+  const geo = useMemo(
+    () => (high ? sharedRock({ detail: 4, seed: Math.round(offset * 10), lumpiness: 0.035, craters: 40 }) : null),
+    [high, offset],
+  );
+  const moonMat = useMemo(() => rockMaterial({ color: '#b4b2bc', scale: 3, strength: 0.6 }), []);
+  useEffect(() => () => moonMat.dispose(), [moonMat]);
   useFrame((state) => {
     if (pivot.current) pivot.current.rotation.y = offset + state.clock.elapsedTime * speed;
   });
   return (
     <group ref={pivot} rotation={[0.2, 0, 0.1]}>
-      <mesh position={[distance, 0, 0]}>
-        <sphereGeometry args={[size, 20, 20]} />
-        <meshStandardMaterial color="#9a9ab0" roughness={0.9} metalness={0.05} />
+      <mesh position={[distance, 0, 0]} scale={size}>
+        {geo ? <primitive object={geo} attach="geometry" /> : <sphereGeometry args={[1, 20, 20]} />}
+        {high ? <primitive object={moonMat} attach="material" /> : <meshStandardMaterial color="#a8a6b4" roughness={0.95} metalness={0.02} />}
       </mesh>
     </group>
   );
@@ -81,6 +92,7 @@ export function Planet({ world }: { world: World }) {
           uHover: { value: 0 },
           uRingInner: { value: world.rings?.inner ?? 0 },
           uRingOuter: { value: world.rings?.outer ?? 0 },
+          uRelief: { value: 0 },
         },
       }),
     [world],
@@ -127,15 +139,34 @@ export function Planet({ world }: { world: World }) {
 
   useEffect(() => {
     material.uniforms.uOctaves.value = quality === 'high' ? 5 : 3;
-  }, [quality, material]);
+    material.uniforms.uRelief.value = quality === 'high' ? world.radius * 0.02 : 0;
+  }, [quality, material, world.radius]);
 
   useFrame((state, dt) => {
     material.uniforms.uTime.value = state.clock.elapsedTime;
     const want = hovered || targeted ? 1 : 0;
     const u = material.uniforms.uHover;
     u.value += (want - u.value) * Math.min(1, dt * 6);
-    if (mesh.current) mesh.current.rotation.y += world.spin * dt;
+    if (mesh.current) {
+      mesh.current.rotation.y += world.spin * dt;
+      if (quality === 'high') {
+        const near = state.camera.position.distanceTo(mesh.current.getWorldPosition(lodTmp)) < world.radius * 7;
+        mesh.current.geometry = near ? spheres.fine : spheres.mid;
+      }
+    }
   });
+
+  // Sphere detail: a smooth silhouette up close on high quality, cheaper meshes at range (many tiny
+  // triangles on a distant world waste a lot of fragment work), and a plain low-poly ball on low.
+  const spheres = useMemo(
+    () => ({
+      fine: new THREE.SphereGeometry(world.radius, 128, 96),
+      mid: new THREE.SphereGeometry(world.radius, 64, 48),
+      low: new THREE.SphereGeometry(world.radius, 32, 24),
+    }),
+    [world.radius],
+  );
+  useEffect(() => () => Object.values(spheres).forEach((g) => g.dispose()), [spheres]);
 
   const moons = useMemo(() => {
     const n = world.moons ?? 0;
@@ -150,12 +181,8 @@ export function Planet({ world }: { world: World }) {
   return (
     <group ref={group}>
       <group rotation={[world.tilt, 0, 0]}>
-        <mesh ref={mesh} material={material} {...interaction}>
-          <sphereGeometry args={[world.radius, 64, 64]} />
-        </mesh>
-        <mesh material={atmosphere} scale={1.16}>
-          <sphereGeometry args={[world.radius, 48, 48]} />
-        </mesh>
+        <mesh ref={mesh} material={material} geometry={quality === 'high' ? spheres.mid : spheres.low} {...interaction} />
+        <mesh material={atmosphere} scale={1.16} geometry={quality === 'high' ? spheres.mid : spheres.low} />
         {rings && world.rings && (
           <mesh material={rings} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[world.rings.inner, world.rings.outer, 160, 1]} />

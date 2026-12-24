@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { useArena } from '@/store/arenaState';
 import { worlds, SUN, comet, type World } from '@/data/portfolio';
 import { useAppStore } from '@/store/useAppStore';
-import { shipState, input, worldPositions, cometState, trialState } from '@/store/shipState';
+import { shipState, input, worldPositions, cometState, trialState, SHIP_SCALE } from '@/store/shipState';
 import { paintById } from '@/store/progress';
 import { combat, arenaFire } from '@/store/arenaState';
 import { useContent } from '@/store/useContent';
@@ -137,15 +137,16 @@ export function Ship() {
   const collide = (pos: THREE.Vector3, vel: THREE.Vector3, t: number, ignoreId: string | null, withAsteroids = true) => {
     // In the arena the system's bodies are not there; the arena resolves its own collisions.
     if (combat.active) return 0;
-    let impact = collideSphere(pos, vel, ORIGIN, SUN.radius + SHIP_RADIUS + 0.5, 0.5);
+    const shipR = SHIP_RADIUS * shipState.scale;
+    let impact = collideSphere(pos, vel, ORIGIN, SUN.radius + shipR + 0.5, 0.5);
     for (const w of worlds) {
       if (w.id === ignoreId) continue;
       const wp = worldPositions.get(w.id);
       if (!wp) continue;
-      impact = Math.max(impact, collideSphere(pos, vel, wp, bodyRadius(w) + SHIP_RADIUS));
+      impact = Math.max(impact, collideSphere(pos, vel, wp, bodyRadius(w) + shipR));
     }
-    if (withAsteroids) impact = Math.max(impact, collideAsteroids(pos, vel, SHIP_RADIUS));
-    if (cometState.mounted) impact = Math.max(impact, collideSphere(pos, vel, cometState.position, 1.1 + SHIP_RADIUS, 0.4));
+    if (withAsteroids) impact = Math.max(impact, collideAsteroids(pos, vel, shipR));
+    if (cometState.mounted) impact = Math.max(impact, collideSphere(pos, vel, cometState.position, 1.1 + shipR, 0.4));
     if (impact > 0.5 && t - lastBump.current > 0.12) {
       lastBump.current = t;
       if (!motion.reduced) shipState.shake = Math.min(1, impact / 25);
@@ -510,7 +511,7 @@ export function Ship() {
     if (input.fire && s.phase === 'flying' && !shipState.warping && t - lastShot.current > (combat.active ? combat.fireInterval : 0.15)) {
       lastShot.current = t;
       shotSide.current *= -1;
-      const muzzle = tmpB.set(0.8 * shotSide.current, -0.05, -0.2).applyQuaternion(q).add(pos);
+      const muzzle = tmpB.set(0.8 * shotSide.current, -0.05, -0.2).multiplyScalar(shipState.scale).applyQuaternion(q).add(pos);
       if (combat.active) {
         if (!combat.ended) {
           arenaFire(muzzle, q, vel);
@@ -551,6 +552,11 @@ export function Ship() {
     bankVel.current += (STIFF * (bankTarget - shipState.bank) - 2 * Math.sqrt(STIFF) * bankVel.current) * dt;
     shipState.bank += bankVel.current * dt;
     if (body.current) body.current.rotation.z = shipState.bank;
+    // Ships are small among the worlds, full size in the arena.
+    const scaleTarget = useArena.getState().inArena ? 1 : SHIP_SCALE;
+    shipState.scale += (scaleTarget - shipState.scale) * (1 - Math.exp(-4 * dt));
+    if (Math.abs(scaleTarget - shipState.scale) < 0.002) shipState.scale = scaleTarget;
+    if (g) g.scale.setScalar(shipState.scale);
     const flicker = 0.9 + Math.sin(t * 40) * 0.05 + Math.sin(t * 23) * 0.05;
     const glow = throttle + shipState.warpCharge * 0.8;
     if (engine.current) engine.current.scale.setScalar((0.5 + glow * 0.9) * flicker);
@@ -558,7 +564,11 @@ export function Ship() {
       exhaust.current.scale.set(0.8 + glow * 0.5, 0.8 + glow * 0.5, 0.6 + glow * 2.6);
       (exhaust.current.material as THREE.MeshBasicMaterial).opacity = 0.25 + glow * 0.6;
     }
-    if (engineLight.current) engineLight.current.intensity = 2 + glow * 10;
+    if (engineLight.current) {
+      // A light does not shrink with its ship, so scale its reach and strength by hand.
+      engineLight.current.intensity = (2 + glow * 10) * shipState.scale * shipState.scale;
+      engineLight.current.distance = 7 * shipState.scale;
+    }
   });
 
   return (

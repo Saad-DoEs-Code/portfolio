@@ -89,7 +89,7 @@ export function Scene() {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
   const zoom = (factor: number) => {
-    photoCam.distance = THREE.MathUtils.clamp(photoCam.distance * factor, 3.5, 45);
+    photoCam.distance = THREE.MathUtils.clamp(photoCam.distance * factor, 1.8, 45);
   };
   const pinchSpan = () => {
     const [a, b] = [...pointers.current.values()];
@@ -182,7 +182,7 @@ export function Scene() {
             w.__store = useAppStore;
             w.__worlds = worldPositions;
             w.__comet = cometState;
-            Object.assign(w, { __arena: useArena, __combat: combat });
+            Object.assign(w, { __arena: useArena, __combat: combat, __photoCam: photoCam });
           }
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;

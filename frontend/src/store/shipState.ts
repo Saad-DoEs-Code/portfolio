@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 
 /**
+ * How big ships are among the worlds. Worlds stay put; ships (yours, other pilots', echoes) are
+ * drawn at this scale in the solar system so planets dwarf them. The arena keeps scale 1, so its
+ * combat is unchanged.
+ */
+export const SHIP_SCALE = 0.5;
+
+/**
  * Mutable, frame-rate data shared between the ship, camera, HUD and audio.
  * Lives outside React state on purpose: it changes every frame.
  */
@@ -26,6 +33,8 @@ export const shipState = {
   /** Jump progress 0..1. */
   warpT: 0,
   warpTarget: null as string | null,
+  /** Current ship scale (eases between SHIP_SCALE and 1 when entering or leaving the arena). */
+  scale: SHIP_SCALE,
 };
 
 /** Keyboard / touch input state, polled by the ship controller every frame. */

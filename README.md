@@ -161,6 +161,11 @@ seconds of immunity so the same world does not pull you straight back.
   rings and planets shadowing each other, air that glows only where sunlight reaches it. The sun boils
   (granulation, sunspot belts, limb darkening) with a corona and prominences, and a lens glare that
   dims as worlds pass in front of it.
+- Ships are small among the worlds (half their old size, full size in the arena) and the chase
+  camera keeps the same distance in ship lengths, so planets loom over you.
+- High quality swaps the low-poly look for detail: a lathed, plated ship hull, cratered and pitted
+  asteroids, moons and comet built from noise, terrain relief on planets, a plated station with real
+  solar cells. Low quality keeps the faceted low-poly look and runs faster than before.
 - Free flight has gentle gravity (it fades out at each world's capture zone, so it never pulls you into
   orbit by itself) and space dust that streaks past at speed.
 - The nebula is baked once into a cube map at startup and used as the scene background.

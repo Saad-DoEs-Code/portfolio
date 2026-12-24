@@ -40,7 +40,7 @@ export function CameraRig() {
       if (!wasPhoto.current) {
         wasPhoto.current = true;
         const rel = desired.subVectors(cam.position, pos);
-        photoCam.distance = THREE.MathUtils.clamp(rel.length(), 4, 40);
+        photoCam.distance = THREE.MathUtils.clamp(rel.length(), 2, 40);
         photoCam.yaw = Math.atan2(rel.x, rel.z);
         photoCam.pitch = Math.asin(THREE.MathUtils.clamp(rel.y / (rel.length() || 1), -0.95, 0.95));
         input.lookDX = input.lookDY = 0;
@@ -75,11 +75,16 @@ export function CameraRig() {
     if (combat.active && combat.shipDown) offsetTarget.set(0, 9, 26);
     else if (docked) offsetTarget.set(0, 2.6, 11.5).multiplyScalar(narrow);
     else if (orbiting) offsetTarget.set(0, 3.4, 14).multiplyScalar(narrow);
-    else if (shipState.warping) offsetTarget.set(0, 2.2, 8.5 + warp * 4);
-    else offsetTarget.set(0, 2.1 + shipState.throttle * 0.4, 7.8 + Math.min(shipState.speed, 60) * 0.045 + shipState.warpCharge * 1.5);
+    // In flight the camera keeps the same distance from the ship in ship lengths, so a smaller ship
+    // means a closer camera and worlds that loom larger.
+    else if (shipState.warping) offsetTarget.set(0, 2.2, 8.5 + warp * 4).multiplyScalar(shipState.scale);
+    else
+      offsetTarget
+        .set(0, 2.1 + shipState.throttle * 0.4, 7.8 + Math.min(shipState.speed, 60) * 0.045 + shipState.warpCharge * 1.5)
+        .multiplyScalar(shipState.scale);
     const blend = first.current ? 1 : 1 - Math.exp(-2.5 * dt);
     offset.current.lerp(offsetTarget, blend);
-    lookAhead.current += ((docked || orbiting ? 6 : 14) - lookAhead.current) * blend;
+    lookAhead.current += ((docked || orbiting ? 6 : 14 * shipState.scale) - lookAhead.current) * blend;
 
     worldOffset.copy(offset.current).applyQuaternion(q);
     desired.copy(pos).add(worldOffset);

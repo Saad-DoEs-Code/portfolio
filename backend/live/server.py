@@ -53,7 +53,8 @@ HULL = 100
 DAMAGE = 10
 BOLT_SPEED = 120.0
 BOLT_LIFE = 1.4
-HIT_RADIUS = 2.1
+# Ships are drawn at half size among the worlds (about 1.5 long); a little generous to feel fair.
+HIT_RADIUS = 1.4
 FIRE_INTERVAL = 0.14
 COUNTDOWN = 3.0
 DUEL_SECONDS = 180.0
@@ -567,7 +568,7 @@ class LiveServer:
     # ------------------------------------------------------------------ duels
 
     def spawns(self, a: Pilot, b: Pilot) -> tuple[list[float], list[float]]:
-        """Two points 70 apart, high above the orbital plane (clear of worlds and belts), facing each other."""
+        """Two points 50 apart, high above the orbital plane (clear of worlds and belts), facing each other."""
         pa = a.pos or (0.0, 0.0, 40.0)
         pb = b.pos or (0.0, 0.0, -40.0)
         cx, cz = (pa[0] + pb[0]) / 2, (pa[2] + pb[2]) / 2
@@ -579,7 +580,7 @@ class LiveServer:
         ax, az = pb[0] - pa[0], pb[2] - pa[2]
         al = math.hypot(ax, az)
         ax, az = (ax / al, az / al) if al > 1e-3 else (1.0, 0.0)
-        return [cx - ax * 35, DUEL_ALTITUDE, cz - az * 35], [cx + ax * 35, DUEL_ALTITUDE, cz + az * 35]
+        return [cx - ax * 25, DUEL_ALTITUDE, cz - az * 25], [cx + ax * 25, DUEL_ALTITUDE, cz + az * 25]
 
     def start_duel(self, a: Pilot, b: Pilot, now: float) -> None:
         for p in (a, b):

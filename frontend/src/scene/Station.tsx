@@ -7,9 +7,10 @@ import { useAppStore } from '@/store/useAppStore';
 import { useOrbit } from './useOrbit';
 import { useWorldInteraction } from './Planet';
 import { WorldLabel } from './WorldLabel';
+import { hullPlatesTexture, solarCellsTexture } from './textures';
 
-const hull = { color: '#8a94b8', metalness: 0.75, roughness: 0.32 };
-const dark = { color: '#2b2f4a', metalness: 0.6, roughness: 0.5 };
+const HULL = { color: '#8a94b8', metalness: 0.75, roughness: 0.32 };
+const DARK = { color: '#2b2f4a', metalness: 0.6, roughness: 0.5 };
 
 export function Station({ world }: { world: World }) {
   const group = useRef<THREE.Group>(null);
@@ -19,6 +20,13 @@ export function Station({ world }: { world: World }) {
   const targeted = useAppStore((s) => s.target === world.id);
   const docked = useAppStore((s) => s.docked === world.id);
   const interaction = useWorldInteraction(world);
+  // High quality: smooth curves, plated hull and real solar cells. Low: the faceted station.
+  const high = useAppStore((s) => s.quality === 'high');
+  const seg = high ? 48 : 12;
+  const plates = high ? hullPlatesTexture() : null;
+  const hull = plates ? { ...HULL, roughnessMap: plates, bumpMap: plates, bumpScale: 0.5 } : { ...HULL, flatShading: true };
+  const dark = high ? DARK : { ...DARK, flatShading: true };
+  const cells = high ? solarCellsTexture() : null;
   useOrbit(world, group);
 
   useFrame((state, dt) => {
@@ -44,28 +52,28 @@ export function Station({ world }: { world: World }) {
 
       {/* hub */}
       <mesh rotation={[0, 0, 0]}>
-        <cylinderGeometry args={[r * 0.5, r * 0.55, r * 0.9, 12]} />
-        <meshStandardMaterial {...hull} />
+        <cylinderGeometry args={[r * 0.5, r * 0.55, r * 0.9, seg]} />
+        <meshStandardMaterial key={String(high)} {...hull} />
       </mesh>
       <mesh position={[0, r * 0.55, 0]}>
-        <cylinderGeometry args={[r * 0.2, r * 0.5, r * 0.25, 12]} />
-        <meshStandardMaterial {...dark} />
+        <cylinderGeometry args={[r * 0.2, r * 0.5, r * 0.25, seg]} />
+        <meshStandardMaterial key={String(high)} {...dark} />
       </mesh>
       <mesh position={[0, -r * 0.55, 0]}>
-        <cylinderGeometry args={[r * 0.5, r * 0.2, r * 0.25, 12]} />
-        <meshStandardMaterial {...dark} />
+        <cylinderGeometry args={[r * 0.5, r * 0.2, r * 0.25, seg]} />
+        <meshStandardMaterial key={String(high)} {...dark} />
       </mesh>
 
       {/* rotating habitat ring */}
       <group ref={ring}>
         <mesh>
-          <torusGeometry args={[r * 1.05, r * 0.16, 12, 48]} />
-          <meshStandardMaterial {...hull} />
+          <torusGeometry args={[r * 1.05, r * 0.16, high ? 24 : 8, high ? 96 : 32]} />
+          <meshStandardMaterial key={String(high)} {...hull} />
         </mesh>
         {[0, 1, 2, 3].map((i) => (
           <mesh key={i} rotation={[0, (i * Math.PI) / 2, 0]} position={[Math.cos((i * Math.PI) / 2) * r * 0.5, 0, Math.sin((i * Math.PI) / 2) * r * 0.5]}>
             <boxGeometry args={[r * 1.05, r * 0.08, r * 0.08]} />
-            <meshStandardMaterial {...dark} />
+            <meshStandardMaterial key={String(high)} {...dark} />
           </mesh>
         ))}
         <group ref={lights}>
@@ -86,11 +94,11 @@ export function Station({ world }: { world: World }) {
         <group key={s} position={[0, 0, s * r * 1.2]}>
           <mesh>
             <boxGeometry args={[r * 1.6, r * 0.03, r * 0.7]} />
-            <meshStandardMaterial color="#142a6b" metalness={0.9} roughness={0.25} emissive="#0b1d4d" emissiveIntensity={0.6} />
+            <meshStandardMaterial key={String(high)} color={cells ? '#ffffff' : '#142a6b'} map={cells} metalness={0.9} roughness={0.25} emissive="#0b1d4d" emissiveIntensity={cells ? 0.25 : 0.6} />
           </mesh>
           <mesh position={[0, 0, -s * r * 0.45]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[r * 0.03, r * 0.03, r * 0.5, 6]} />
-            <meshStandardMaterial {...dark} />
+            <meshStandardMaterial key={String(high)} {...dark} />
           </mesh>
         </group>
       ))}
@@ -98,7 +106,7 @@ export function Station({ world }: { world: World }) {
       {/* antenna + beacon */}
       <mesh position={[0, r * 1.0, 0]}>
         <cylinderGeometry args={[r * 0.02, r * 0.02, r * 0.7, 6]} />
-        <meshStandardMaterial {...dark} />
+        <meshStandardMaterial key={String(high)} {...dark} />
       </mesh>
       <mesh position={[0, r * 1.38, 0]}>
         <sphereGeometry args={[r * 0.08, 10, 10]} />

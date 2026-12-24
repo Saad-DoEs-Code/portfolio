@@ -7,6 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { cometState } from '@/store/shipState';
 import { useContent } from '@/store/useContent';
 import { glowTexture } from './textures';
+import { sharedRock, rockMaterial } from './rockGeometry';
 
 /* ---------- Orbit ---------- */
 const tmp = new THREE.Vector3();
@@ -48,6 +49,8 @@ const DUST = new THREE.Color('#e8d6b3');
 export function Comet() {
   const quality = useAppStore((s) => s.quality);
   const count = quality === 'high' ? 1600 : 800;
+  const high = quality === 'high';
+  const nucleusMat = useMemo(() => rockMaterial({ color: '#8a8780', scale: 2, strength: 1, emissive: '#6fb6d6', emissiveIntensity: 0.06 }), []);
   const nucleus = useRef<THREE.Mesh>(null);
   const glow = useRef<THREE.Sprite>(null);
   const points = useRef<THREE.Points>(null);
@@ -138,9 +141,18 @@ export function Comet() {
   return (
     <>
       <group ref={group}>
-        <mesh ref={nucleus}>
-          <icosahedronGeometry args={[0.9, 1]} />
-          <meshStandardMaterial color="#cfd8e6" emissive="#6fb6d6" emissiveIntensity={0.35} roughness={0.7} metalness={0.1} flatShading />
+        <mesh ref={nucleus} scale={high ? 0.75 : 1}>
+          {high ? (
+            <primitive object={sharedRock({ detail: 4, seed: 21, lumpiness: 0.22, craters: 10, stretch: 1.6 })} attach="geometry" />
+          ) : (
+            <icosahedronGeometry args={[0.9, 1]} />
+          )}
+          {/* Real comet nuclei are dark as soot; the glow comes from the coma around them. */}
+          {high ? (
+            <primitive object={nucleusMat} attach="material" />
+          ) : (
+            <meshStandardMaterial color="#cfd8e6" emissive="#6fb6d6" emissiveIntensity={0.35} roughness={0.7} metalness={0.1} flatShading />
+          )}
         </mesh>
         <sprite ref={glow} scale={[4, 4, 1]}>
           <spriteMaterial map={tex} color="#bfe9ff" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />

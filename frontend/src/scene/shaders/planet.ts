@@ -50,6 +50,7 @@ uniform int uOctaves;
 uniform float uHover;
 uniform float uRingInner;
 uniform float uRingOuter;
+uniform float uRelief;
 varying vec3 vObjPos;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
@@ -58,9 +59,24 @@ varying vec3 vAxis;
 varying vec3 vLobj;
 ${ringDensityGLSL}
 
+// Terrain relief from a height value, using screen-space derivatives (bump mapping without a
+// texture, Mikkelsen 2010): mountains and crater walls catch the light at a low sun.
+vec3 bumpNormal(vec3 N, float h) {
+  vec3 dpdx = dFdx(vWorldPos);
+  vec3 dpdy = dFdy(vWorldPos);
+  float dhdx = dFdx(h);
+  float dhdy = dFdy(h);
+  vec3 r1 = cross(dpdy, N);
+  vec3 r2 = cross(N, dpdx);
+  float det = dot(dpdx, r1);
+  vec3 grad = sign(det) * (dhdx * r1 + dhdy * r2);
+  return normalize(abs(det) * N - grad);
+}
+
 void main() {
   vec3 p = normalize(vObjPos);
   vec3 col = vec3(0.0);
+  float height = 0.0;
   float land = 0.0;
   float landNoise = 0.0;
   float clouds = 0.0;
@@ -78,6 +94,7 @@ void main() {
     landCol = mix(landCol, uColorC, snow);
     vec3 oceanCol = mix(uColorA * 0.55, uColorA, smoothstep(-0.4, 0.0, n));
     col = mix(oceanCol, landCol, land);
+    height = land * (0.55 * n + 0.45 * detail + snow * 0.2);
     vec3 drift = vec3(uTime * 0.02, 0.0, 0.0) + uSeed * 3.0;
     float cl = fbm(p * 3.5 + drift, uOctaves);
     clouds = smoothstep(0.15, 0.45, cl);
@@ -88,6 +105,7 @@ void main() {
       col *= 1.0 - smoothstep(0.15, 0.45, above) * 0.5 * (1.0 - clouds);
     }
     col = mix(col, vec3(1.0), clouds * 0.85);
+    height *= 1.0 - clouds; // cloud tops hide the ground
   } else if (uKind == 1) {
     float warp = fbm(p * 3.0 + uSeed, uOctaves);
     float bands = sin(p.y * 9.0 + warp * 1.6 + uTime * 0.03) * 0.5 + 0.5;
@@ -102,15 +120,21 @@ void main() {
     float hot = smoothstep(0.3, 0.6, fbm(p * 2.0 - uSeed * 2.0, uOctaves));
     col = mix(col, uColorC, hot * veins);
     emissive = veins * (0.6 + 0.4 * hot);
+    height = (1.0 - veins) * (0.5 + 0.5 * cracks);
   } else {
     float n1 = fbm(p * 3.0 + uSeed, uOctaves);
     col = mix(uColorA, uColorB, smoothstep(-0.2, 0.4, n1));
     float frost = smoothstep(0.3, 0.7, fbm(p * 8.0 + uSeed, uOctaves));
     col = mix(col, uColorC, frost * 0.7);
+    height = n1 * 0.6 + frost * 0.25;
   }
 
   // Lit by the sun alone (it sits at the origin). The night side is close to black, as in space.
   vec3 N = normalize(vWorldNormal);
+  // Called outside any branch on purpose: a derivative inside a branch makes Windows (ANGLE/D3D)
+  // flatten every branch of the shader, so all four kinds of world would be computed per pixel.
+  // With uRelief 0 (low quality) or height 0 (gas giants) the normal comes back unchanged.
+  N = bumpNormal(N, height * uRelief);
   vec3 L = normalize(-vWorldPos);
   vec3 V = normalize(cameraPosition - vWorldPos);
   float NdL = dot(N, L);

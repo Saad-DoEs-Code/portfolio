@@ -5,6 +5,7 @@ import { useContent } from '@/store/useContent';
 import { useAppStore } from '@/store/useAppStore';
 import { shipState } from '@/store/shipState';
 import { audio } from '@/audio/AudioEngine';
+import { sharedRock, rockMaterial } from './rockGeometry';
 
 /* ---------- Laser pool (module-level so the ship can fire without prop drilling) ---------- */
 const LASER_COUNT = 40;
@@ -124,6 +125,8 @@ export function Asteroids() {
   const artifact = useRef<THREE.Mesh>(null);
   const explosionGroup = useRef<THREE.Group>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const rockMat = useMemo(() => rockMaterial({ scale: 1.6, strength: 1 }), []);
+  useEffect(() => () => rockMat.dispose(), [rockMat]);
 
   const data = useMemo(() => {
     const angle = new Float32Array(total);
@@ -363,12 +366,16 @@ export function Asteroids() {
   return (
     <group>
       <instancedMesh ref={rocks} args={[undefined, undefined, total]} frustumCulled={false}>
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial roughness={0.95} metalness={0.05} flatShading />
+        {quality === 'high' ? (
+          <primitive object={sharedRock({ detail: 2, seed: 4, lumpiness: 0.32, craters: 9, stretch: 1.25 })} attach="geometry" />
+        ) : (
+          <dodecahedronGeometry args={[1, 0]} />
+        )}
+        {quality === 'high' ? <primitive object={rockMat} attach="material" /> : <meshStandardMaterial roughness={0.95} metalness={0.05} flatShading />}
       </instancedMesh>
 
       <instancedMesh ref={laserMesh} args={[undefined, undefined, LASER_COUNT]} frustumCulled={false}>
-        <cylinderGeometry args={[0.05, 0.05, 2.2, 6]} onUpdate={(g) => g.rotateX(Math.PI / 2)} />
+        <cylinderGeometry args={[0.035, 0.035, 1.4, 6]} onUpdate={(g) => g.rotateX(Math.PI / 2)} />
         <meshBasicMaterial color="#7cf5ff" toneMapped={false} transparent opacity={0.95} blending={THREE.AdditiveBlending} depthWrite={false} />
       </instancedMesh>
 
