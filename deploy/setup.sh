@@ -169,7 +169,7 @@ chmod 600 "$ENV_FILE"
 echo "==> Python packages, database, static files"
 as_app "python3 -m venv backend/.venv"
 as_app "backend/.venv/bin/pip install --quiet --upgrade pip"
-as_app "backend/.venv/bin/pip install --quiet -r backend/requirements.txt"
+as_app "backend/.venv/bin/pip install --quiet -r backend/requirements.txt -c backend/constraints.txt"
 as_app "cd backend && .venv/bin/python manage.py migrate --noinput"
 as_app "cd backend && .venv/bin/python manage.py collectstatic --noinput"
 as_app "mkdir -p backend/media backend/cache"
@@ -186,6 +186,8 @@ systemctl restart portfolio
 
 echo "==> nginx site (other sites untouched)"
 cp "$APP_DIR/deploy/nginx/portfolio_proxy_params" /etc/nginx/portfolio_proxy_params
+cp "$APP_DIR/deploy/nginx/portfolio_maps.conf" /etc/nginx/conf.d/portfolio_maps.conf
+cp "$APP_DIR/deploy/nginx/portfolio_security_headers" /etc/nginx/portfolio_security_headers
 SITE=/etc/nginx/sites-available/portfolio
 if [[ ! -f "$SITE" ]] || ! grep -q "managed by Certbot" "$SITE"; then
   { echo "$MARKER"; sed -e "s#__APP_DIR__#$APP_DIR#g" -e "s#__DOMAIN__#${ALL_DOMAINS[*]}#g" "$APP_DIR/deploy/nginx/portfolio.conf"; } > "$SITE"

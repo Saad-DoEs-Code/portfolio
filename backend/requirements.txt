@@ -1,9 +1,13 @@
-Django>=5.1,<6
-anthropic>=1.0
-groq>=1.7
-requests>=2.32
-beautifulsoup4>=4.12
-python-dotenv>=1.0
-Pillow>=10.4
+# Direct dependencies, pinned. Every transitive version is pinned in constraints.txt:
+#   pip install -r requirements.txt -c constraints.txt
+# To upgrade: bump a version here, reinstall, then regenerate constraints.txt with
+#   pip freeze > constraints.txt
+Django==5.2.20
+anthropic==2.11.0
+groq==1.7.0
+requests==2.34.2
+beautifulsoup4==4.15.0
+python-dotenv==1.2.4
+Pillow==13.0.0
 # Production app server (Linux only; the VPS runs it, Windows dev uses runserver)
-gunicorn>=23.0; sys_platform != "win32"
+gunicorn==23.0.0; sys_platform != "win32"

@@ -105,6 +105,7 @@ export function SubmitScore({ result }: { result: ArenaResult }) {
         </button>
       </div>
       {error && <p className="lb-error">{error}</p>}
+      <p className="lb-note">Your pilot name and score are public. Your IP address is not stored, only a one-way hash used to stop flooding.</p>
     </form>
   );
 }

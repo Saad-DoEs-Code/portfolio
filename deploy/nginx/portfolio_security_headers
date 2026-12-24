@@ -1,0 +1,6 @@
+# Orbital portfolio: security headers, included inside the portfolio server block.
+# Values come from /etc/nginx/conf.d/portfolio_maps.conf; an empty value sends no header.
+add_header Content-Security-Policy $portfolio_csp always;
+add_header X-Frame-Options $portfolio_frame_options always;
+add_header Strict-Transport-Security $portfolio_hsts always;
+add_header Permissions-Policy "geolocation=(), payment=(), usb=()" always;

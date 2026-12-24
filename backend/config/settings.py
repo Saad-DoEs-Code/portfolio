@@ -16,7 +16,8 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
 
-DEBUG = env_bool("DJANGO_DEBUG", True)
+# Off unless .env turns it on, so a missing setting can never expose debug pages in production.
+DEBUG = env_bool("DJANGO_DEBUG", False)
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or ("dev-only-insecure-key" if DEBUG else "")
 if not SECRET_KEY:
     raise RuntimeError("Set DJANGO_SECRET_KEY when DJANGO_DEBUG is off.")
@@ -57,6 +58,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.JsonGZipMiddleware",
+    "config.middleware.AdminLoginThrottle",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -111,7 +114,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Game builds are uploaded through the admin; Unity WebGL builds can be large.
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+# Request bodies other than file uploads (API JSON, admin forms). The public API needs far less.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 GAMES_ROOT = MEDIA_ROOT / "games"
 GAME_BUILD_MAX_UNCOMPRESSED = int(os.getenv("GAME_BUILD_MAX_UNCOMPRESSED_MB", "1024")) * 1024 * 1024
 GAME_BUILD_MAX_FILES = int(os.getenv("GAME_BUILD_MAX_FILES", "5000"))
@@ -135,6 +139,8 @@ GROQ_DEFAULT_MODEL = os.getenv("GROQ_DEFAULT_MODEL", "openai/gpt-oss-20b")
 
 # Per-visitor request budget for each demo, per hour.
 DEMO_RATE_LIMIT_PER_HOUR = int(os.getenv("DEMO_RATE_LIMIT_PER_HOUR", "20"))
+# Paid model calls per day across all visitors and demos together (0 turns the cap off).
+DEMO_GLOBAL_LIMIT_PER_DAY = int(os.getenv("DEMO_GLOBAL_LIMIT_PER_DAY", "300"))
 # Behind a reverse proxy, trust the first X-Forwarded-For hop for rate limiting.
 TRUST_X_FORWARDED_FOR = env_bool("TRUST_X_FORWARDED_FOR", False)
 
@@ -151,9 +157,26 @@ CACHES = {
     )
 }
 
+# Server errors: always written to the service log (journalctl -u portfolio). If ADMINS and an
+# SMTP server are set in .env, Django also emails each 500 with its traceback.
+ADMINS = [("Admin", a) for a in env_list("DJANGO_ADMINS")]
+SERVER_EMAIL = os.getenv("DJANGO_SERVER_EMAIL", "portfolio@localhost")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"showcase": {"handlers": ["console"], "level": "INFO"}},
+    "formatters": {"plain": {"format": "{levelname} {name}: {message}", "style": "{"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+        "mail_admins": {"class": "django.utils.log.AdminEmailHandler", "level": "ERROR"},
+    },
+    "loggers": {
+        "showcase": {"handlers": ["console"], "level": "INFO"},
+        "django.request": {"handlers": ["console", "mail_admins"], "level": "ERROR", "propagate": False},
+    },
 }

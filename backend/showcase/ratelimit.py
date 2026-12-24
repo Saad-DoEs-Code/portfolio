@@ -15,10 +15,14 @@ def client_ip(request) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
-def hit(request, bucket: str, limit: int, window_seconds: int = 3600) -> tuple[bool, int]:
-    """Record a request. Returns (allowed, seconds until the window resets)."""
+def hit(request, bucket: str, limit: int, window_seconds: int = 3600, per_visitor: bool = True) -> tuple[bool, int]:
+    """Record a request. Returns (allowed, seconds until the window resets).
+
+    per_visitor=False counts every visitor together, for site-wide budgets.
+    """
     window = int(time.time()) // window_seconds
-    key = f"rl:{bucket}:{client_ip(request)}:{window}"
+    who = client_ip(request) if per_visitor else "all"
+    key = f"rl:{bucket}:{who}:{window}"
     cache.add(key, 0, timeout=window_seconds + 5)
     try:
         count = cache.incr(key)

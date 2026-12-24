@@ -1055,3 +1055,4 @@ body[data-hud='compact'] .arena-center { top: 40%; }
 /* Static launch shell in index.html, shown until React takes over. */
 .shell-links { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; gap: 1.25rem; font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .shell-links a { color: var(--ink); }
+.privacy-note { font-size: 13px; color: var(--ink-3); margin: 0 0 1.25rem; }

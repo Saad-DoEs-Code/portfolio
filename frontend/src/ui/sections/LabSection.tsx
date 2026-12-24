@@ -19,6 +19,10 @@ export function LabSection() {
   return (
     <div>
       {site.labIntro && <p className="muted">{site.labIntro}</p>}
+      <p className="privacy-note">
+        What you type, and the text of any page you scrape, is sent to the model provider shown on each demo to write the
+        reply. This site does not save it.
+      </p>
       {source === 'static' && (
         <p className="offline-note">The demo server is offline right now. You can read about each demo, but they won't run.</p>
       )}

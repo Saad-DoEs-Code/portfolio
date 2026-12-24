@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import time
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
 from django.conf import settings
+from requests.adapters import HTTPAdapter
 
 USER_AGENT = "OrbitalPortfolioScraperDemo/1.0 (+portfolio demo)"
 MAX_REDIRECTS = 3
@@ -26,8 +28,11 @@ def is_public_address(ip: str) -> bool:
     return addr.is_global and not (addr.is_multicast or addr.is_reserved)
 
 
-def validate_url(url: str) -> str:
-    """Only http(s) to hosts that resolve exclusively to public addresses."""
+def validate_url(url: str) -> tuple[str, str]:
+    """Only http(s) to hosts that resolve exclusively to public addresses.
+
+    Returns the normalised URL and the checked address to connect to.
+    """
     url = url.strip()
     if "://" not in url:
         url = "https://" + url
@@ -44,10 +49,44 @@ def validate_url(url: str) -> str:
         infos = socket.getaddrinfo(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
     except socket.gaierror as exc:
         raise ScrapeError("Could not find that website.") from exc
-    addresses = {info[4][0] for info in infos}
+    addresses = sorted({info[4][0] for info in infos})
     if not addresses or not all(is_public_address(a) for a in addresses):
         raise ScrapeError("That address points to a private network and is blocked.")
-    return url
+    return url, addresses[0]
+
+
+class PinnedAdapter(HTTPAdapter):
+    """Connects to an address that was already checked instead of resolving the host again.
+
+    Without this, a hostile DNS server could answer the check with a public address and the real
+    request with 127.0.0.1 (DNS rebinding). TLS still verifies the certificate against the hostname.
+    """
+
+    def __init__(self, hostname: str, ip: str):
+        self.hostname = hostname
+        self.ip = ip
+        super().__init__(max_retries=0)
+
+    def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
+        parts = urlsplit(request.url)
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        pool_kwargs = {"server_hostname": self.hostname, "assert_hostname": self.hostname} if parts.scheme == "https" else {}
+        return self.poolmanager.connection_from_host(self.ip, port=port, scheme=parts.scheme, pool_kwargs=pool_kwargs)
+
+    def send(self, request, **kwargs):
+        # The pool host is the IP, so name the real site explicitly.
+        request.headers["Host"] = urlsplit(request.url).netloc
+        return super().send(request, **kwargs)
+
+
+def _session_for(url: str, ip: str) -> requests.Session:
+    session = requests.Session()
+    session.trust_env = False  # never route through proxies from the environment
+    parts = urlsplit(url)
+    adapter = PinnedAdapter(parts.hostname or "", ip)
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    return session
 
 
 @dataclass
@@ -76,11 +115,11 @@ class Page:
 
 
 def fetch(url: str) -> Page:
-    current = validate_url(url)
-    session = requests.Session()
+    current, ip = validate_url(url)
+    # The per-read timeout alone would let a slow site drip a page for minutes.
+    deadline = time.monotonic() + settings.SCRAPER_TIMEOUT_SECONDS * 2
     for _ in range(MAX_REDIRECTS + 1):
-        # Note: DNS is re-resolved by requests; the validation above narrows, but does not fully close,
-        # a DNS-rebinding window. Run the backend without access to sensitive internal services.
+        session = _session_for(current, ip)
         try:
             resp = session.get(
                 current,
@@ -94,7 +133,7 @@ def fetch(url: str) -> Page:
         if resp.is_redirect:
             location = resp.headers.get("Location", "")
             resp.close()
-            current = validate_url(urljoin(current, location))
+            current, ip = validate_url(urljoin(current, location))
             continue
         break
     else:
@@ -111,6 +150,8 @@ def fetch(url: str) -> Page:
             body.extend(chunk)
             if len(body) > settings.SCRAPER_MAX_BYTES:
                 raise ScrapeError("That page is too large for this demo.")
+            if time.monotonic() > deadline:
+                raise ScrapeError("That page took too long to load.")
         html = body.decode(resp.encoding or "utf-8", errors="replace")
 
     return parse(current, html)

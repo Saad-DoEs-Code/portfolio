@@ -28,7 +28,7 @@ echo "==> Pulling"
 as_app "git pull --ff-only"
 
 echo "==> Back end"
-as_app "backend/.venv/bin/pip install --quiet -r backend/requirements.txt"
+as_app "backend/.venv/bin/pip install --quiet -r backend/requirements.txt -c backend/constraints.txt"
 as_app "cd backend && .venv/bin/python manage.py migrate --noinput"
 as_app "cd backend && .venv/bin/python manage.py collectstatic --noinput"
 
@@ -38,6 +38,28 @@ as_app "cd frontend && npm ci --no-audit --no-fund && npm run build"
 echo "==> Permissions"
 [[ "$(id -gn "$APP_USER")" == "www-data" ]] || { systemctl stop portfolio; usermod --gid www-data "$APP_USER"; }
 fix_perms
+
+echo "==> Security headers"
+# Installs the header snippets and, once, adds their include to this site's own server block.
+# Only the portfolio site is touched; if nginx rejects the result, everything is put back.
+SITE=/etc/nginx/sites-available/portfolio
+cp "$APP_DIR/deploy/nginx/portfolio_maps.conf" /etc/nginx/conf.d/portfolio_maps.conf
+cp "$APP_DIR/deploy/nginx/portfolio_security_headers" /etc/nginx/portfolio_security_headers
+INSERTED=0
+if [[ -f "$SITE" ]] && ! grep -q "portfolio_security_headers" "$SITE"; then
+  INSERTED=1
+  cp "$SITE" /root/portfolio-site.before-headers
+  sed -i '0,/^[[:space:]]*root .*frontend\/dist;/s//&\n    include \/etc\/nginx\/portfolio_security_headers;/' "$SITE"
+fi
+if ! nginx -t 2>/tmp/portfolio-nginx-test.log; then
+  echo "    nginx rejected the security headers; putting the old config back:" >&2
+  cat /tmp/portfolio-nginx-test.log >&2
+  if [[ $INSERTED == 1 ]]; then
+    cp /root/portfolio-site.before-headers "$SITE"
+    rm -f /etc/nginx/conf.d/portfolio_maps.conf /etc/nginx/portfolio_security_headers
+  fi
+  nginx -t
+fi
 
 echo "==> Restarting"
 cp "$APP_DIR/deploy/nginx/portfolio_proxy_params" /etc/nginx/portfolio_proxy_params

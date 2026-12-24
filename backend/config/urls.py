@@ -12,5 +12,8 @@ urlpatterns = [
     path("", include("showcase.urls")),
 ]
 
+handler404 = "config.errors.not_found"
+handler500 = "config.errors.server_failure"
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

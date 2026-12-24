@@ -12,6 +12,12 @@ chmod 700 "$DEST"
 if [[ -f "$APP_DIR/backend/db.sqlite3" ]]; then
   # .backup is safe while the site is running.
   sqlite3 "$APP_DIR/backend/db.sqlite3" ".backup '$DEST/db-$STAMP.sqlite3'"
+  # A backup that cannot be opened is worse than none: check it before trusting it.
+  check="$(sqlite3 "$DEST/db-$STAMP.sqlite3" "PRAGMA integrity_check;")"
+  if [[ "$check" != "ok" ]]; then
+    echo "$(date -Is) backup FAILED integrity check: $DEST/db-$STAMP.sqlite3" >&2
+    exit 1
+  fi
 fi
 if [[ -d "$APP_DIR/backend/media" ]]; then
   tar -czf "$DEST/media-$STAMP.tar.gz" -C "$APP_DIR/backend" media
