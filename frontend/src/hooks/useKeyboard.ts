@@ -3,6 +3,7 @@ import { input, trialState } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 import { useArena } from '@/store/arenaState';
 import { aimedPilot, duel, liveActions, useLive } from '@/net/live';
+import { finePointer, useMouseFlight } from '@/store/mouseFlight';
 
 const held = new Set<string>();
 
@@ -88,6 +89,12 @@ export function useKeyboard() {
       }
       if (e.code === 'KeyM') {
         s.toggleMuted();
+        return;
+      }
+      if (e.code === 'KeyV' && finePointer) {
+        const mf = useMouseFlight.getState();
+        mf.toggle();
+        s.notify(mf.enabled ? 'Mouse flight off' : 'Mouse flight on: steer with the cursor, click to fire, right-click to boost');
         return;
       }
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();

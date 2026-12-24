@@ -660,6 +660,7 @@ export const controlsHelp = {
     ['A / D', 'Yaw'],
     ['↑ / ↓', 'Climb / dive'],
     ['Mouse drag', 'Look around'],
+    ['V', 'Mouse flight: the cursor steers, click fires, right-click boosts. Shots lean toward the cursor'],
     ['Shift', 'Boost. Hold it while aimed at a world to warp'],
     ['Space', 'Fire'],
     ['L', "Ship's log: badges, paints"],

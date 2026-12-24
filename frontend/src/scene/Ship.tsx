@@ -14,6 +14,8 @@ import { spawnLaser, collideAsteroids } from './Asteroids';
 import { ShipModel } from './ShipModel';
 import { spawnDuelBolt } from './LivePilots';
 import { duel, duelFrozen, liveActions } from '@/net/live';
+import { mouse, mouseSteering } from '@/store/mouseFlight';
+import { shotDirection } from './aim';
 
 const worldsById: Record<string, World> = Object.fromEntries(worlds.map((w) => [w.id, w]));
 
@@ -25,6 +27,8 @@ const tmpB = new THREE.Vector3();
 const tmpC = new THREE.Vector3();
 const tmpD = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
+const shotQuat = new THREE.Quaternion();
+const shotDir = new THREE.Vector3();
 const tmpM = new THREE.Matrix4();
 const ORIGIN = new THREE.Vector3();
 
@@ -37,6 +41,12 @@ const SHIP_RADIUS = 1.2;
 const ORBIT_SECONDS = 2.5;
 /** How quickly queued look input (mouse/touch drags) is applied, per second. Spreads bursts over frames. */
 const LOOK_SMOOTHING = 16;
+/** Full-stick turn rates (rad/s) and how fast the actual rate follows the stick (1/s). */
+const YAW_RATE = 2.0;
+const PITCH_RATE = 1.55;
+const TURN_RESPONSE = 9;
+/** How fast sideways drift dies away (1/s), on top of the normal drag. */
+const LATERAL_GRIP = 1.4;
 /** Autopilot cruises this high above the orbital plane, clear of the asteroid belts. */
 const CRUISE_ALTITUDE = 6.5;
 /** Autopilot turn rate (rad/s) once fully ramped up after departing. */
@@ -128,6 +138,9 @@ export function Ship() {
   const lastTarget = useRef<string | null>(null);
   const detour = useRef<{ id: string; side: number } | null>(null);
   const lastShot = useRef(0);
+  // Turn rates ease toward the stick instead of jumping, so turns start and stop smoothly.
+  const yawRate = useRef(0);
+  const pitchRate = useRef(0);
   const shotSide = useRef(1);
   const warpStart = useRef(new THREE.Vector3());
   const nearWorlds = useRef(new Set<string>());
@@ -208,7 +221,7 @@ export function Ship() {
     }
     const aimed = findAimedWorld(pos, fwd, targetId);
     shipState.aimedWorld = aimed;
-    const holding = (input.boost || input.warp) && aimed !== null;
+    const holding = (input.boost || input.warp || (mouse.boost && mouseSteering())) && aimed !== null;
     if (holding) shipState.warpCharge = Math.min(1, shipState.warpCharge + dt / WARP_CHARGE_SECONDS);
     else shipState.warpCharge = Math.max(0, shipState.warpCharge - dt * 1.5);
     audio.setWarpCharge(shipState.warpCharge);
@@ -444,8 +457,15 @@ export function Ship() {
       const lookY = input.lookDY * k;
       input.lookDX -= lookX;
       input.lookDY -= lookY;
-      const yawAngle = input.yaw * 1.9 * dt - lookX;
-      const pitchAngle = input.pitch * 1.4 * dt - lookY;
+      // Stick from keys, gamepad or touch, plus the mouse when mouse flight is on.
+      const steering = mouseSteering();
+      const yawIn = THREE.MathUtils.clamp(input.yaw + (steering ? mouse.yaw : 0), -1, 1);
+      const pitchIn = THREE.MathUtils.clamp(input.pitch + (steering ? mouse.pitch : 0), -1, 1);
+      const ease = 1 - Math.exp(-TURN_RESPONSE * dt);
+      yawRate.current += (yawIn * YAW_RATE - yawRate.current) * ease;
+      pitchRate.current += (pitchIn * PITCH_RATE - pitchRate.current) * ease;
+      const yawAngle = yawRate.current * dt - lookX;
+      const pitchAngle = pitchRate.current * dt - lookY;
 
       q.multiply(tmpQ.setFromAxisAngle(UP, yawAngle));
       fwd.copy(FWD).applyQuaternion(q);
@@ -466,17 +486,25 @@ export function Ship() {
       q.normalize();
 
       fwd.copy(FWD).applyQuaternion(q);
-      const boost = input.boost && input.forward > 0;
-      const accel = input.forward * (boost ? BOOST_SPEED : MAX_SPEED) * DRAG;
+      // Right mouse button is boost, and boosting implies full thrust.
+      const mouseBoost = steering && mouse.boost;
+      const forward = mouseBoost ? 1 : input.forward;
+      const boost = (input.boost || mouseBoost) && forward > 0;
+      const accel = forward * (boost ? BOOST_SPEED : MAX_SPEED) * DRAG;
       vel.addScaledVector(fwd, accel * dt);
       vel.multiplyScalar(Math.exp(-DRAG * dt));
+      // Grip: sideways slide bleeds off faster than forward speed, so the ship carves through a
+      // turn instead of drifting wide (forward momentum still coasts as before).
+      const along = vel.dot(fwd);
+      tmpC.copy(vel).addScaledVector(fwd, -along).multiplyScalar(1 - Math.exp(-LATERAL_GRIP * dt));
+      vel.sub(tmpC);
       // Not in a duel, a ring trial or the arena, where it would change the rules mid-run.
       if (!duel.active && !trialState.running && !combat.active && !useArena.getState().inArena) addGravity(pos, vel, dt);
       pos.addScaledVector(vel, dt);
       collide(pos, vel, t, null);
       shipState.speed = vel.length();
       shipState.boosting = boost;
-      throttle = 0.12 + Math.max(0, input.forward) * (boost ? 1 : 0.65);
+      throttle = 0.12 + Math.max(0, forward) * (boost ? 1 : 0.65);
 
       // Soft outer boundary: stay in the system.
       const d = pos.length();
@@ -508,23 +536,26 @@ export function Ship() {
     audio.setThrottle(throttle, shipState.boosting);
 
     // Fire
-    if (input.fire && s.phase === 'flying' && !shipState.warping && t - lastShot.current > (combat.active ? combat.fireInterval : 0.15)) {
+    if ((input.fire || (mouse.fire && mouseSteering())) && s.phase === 'flying' && !shipState.warping && t - lastShot.current > (combat.active ? combat.fireInterval : 0.15)) {
       lastShot.current = t;
       shotSide.current *= -1;
       const muzzle = tmpB.set(0.8 * shotSide.current, -0.05, -0.2).multiplyScalar(shipState.scale).applyQuaternion(q).add(pos);
+      // Guns lean toward the mouse reticle (a small cone around the nose) and toward a target
+      // that is nearly lined up; the shot keeps its own direction from here on.
+      const shotQ = shotQuat.setFromUnitVectors(FWD, shotDirection(muzzle, q, state.camera, shotDir));
       if (combat.active) {
         if (!combat.ended) {
-          arenaFire(muzzle, q, vel);
+          arenaFire(muzzle, shotQ, vel);
           audio.playLaser();
         }
       } else if (duel.active) {
         // Duel shots fly in their own pool, checked against the foe; the relay decides what hits.
-        spawnDuelBolt(muzzle, q, vel);
-        liveActions.fire(muzzle, q);
+        spawnDuelBolt(muzzle, shotQ, vel);
+        liveActions.fire(muzzle, shotQ);
         audio.playLaser();
       } else {
-        spawnLaser(muzzle, q, vel);
-        liveActions.fire(muzzle, q);
+        spawnLaser(muzzle, shotQ, vel);
+        liveActions.fire(muzzle, shotQ);
         audio.playLaser();
       }
     }

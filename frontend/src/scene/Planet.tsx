@@ -8,6 +8,7 @@ import { audio } from '@/audio/AudioEngine';
 import { planetVertex, planetFragment, atmosphereVertex, atmosphereFragment, ringsFragment } from './shaders/planet';
 import { useOrbit } from './useOrbit';
 import { sharedRock, rockMaterial } from './rockGeometry';
+import { mouseSteering } from '@/store/mouseFlight';
 import { WorldLabel } from './WorldLabel';
 
 const KIND_INDEX: Record<World['kind'], number> = { terra: 0, gas: 1, lava: 2, ice: 3, station: 0 };
@@ -15,8 +16,10 @@ const KIND_INDEX: Record<World['kind'], number> = { terra: 0, gas: 1, lava: 2, i
 export function useWorldInteraction(world: World) {
   const setHovered = useAppStore((s) => s.setHovered);
   const setTarget = useAppStore((s) => s.setTarget);
+  // In mouse flight a click is a shot, so worlds are picked from the list (or by flying in) instead.
   const onPointerOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
+    if (mouseSteering()) return;
     setHovered(world.id);
     document.body.style.cursor = 'pointer';
   };
@@ -27,6 +30,7 @@ export function useWorldInteraction(world: World) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta > 6) return; // it was a drag, not a click
+    if (mouseSteering()) return;
     const s = useAppStore.getState();
     if (s.phase === 'loading' || s.phase === 'ready') return;
     if (s.docked === world.id) {

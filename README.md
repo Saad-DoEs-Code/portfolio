@@ -146,6 +146,11 @@ seconds of immunity so the same world does not pull you straight back.
   The relay in `backend/live/` judges every hit from the positions it has seen, rewound by each
   shooter's lag, so a modified browser cannot deal damage. Duels are opt-in; nobody can be shot uninvited.
   Wins against a ship from another network go on a small "Top duelists" board (by callsign).
+- **Mouse flight** (V, or the mouse button in the HUD, desktop only): the cursor is a virtual stick
+  with a dead zone in the middle, left click fires, right click boosts (and warps when aimed at a
+  world). Guns swing up to about 9° toward the cursor, and a shot nearly lined up on a duel foe or a
+  rock is pulled onto it, leading a moving foe. Off by default, since it turns clicks on worlds into
+  shots. Turns now ease in and out, and sideways drift bleeds off faster so the ship carves turns.
 - **Quick messages**: keys 1 to 4 (or the Say buttons in the pilots panel) send Hello, Follow me, Nice
   flying or Good game. "Follow me" points everyone else to you for ten seconds. A fixed list, so there is
   no free text to moderate.

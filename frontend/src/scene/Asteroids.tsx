@@ -400,3 +400,32 @@ export function Asteroids() {
     </group>
   );
 }
+
+/**
+ * The live rock closest to the line from `origin` along `dir` (unit), within `cone` radians and
+ * `range`. Writes its centre into `out`. Used by the gentle aim assist.
+ */
+export function rockNearLine(origin: THREE.Vector3, dir: THREE.Vector3, cone: number, range: number, out: THREE.Vector3): boolean {
+  if (!field) return false;
+  let best = cone;
+  let found = false;
+  for (let k = 0; k < field.total; k++) {
+    if (!field.alive[k] || k === field.artifactIndex) continue;
+    const a = field.angle[k];
+    const x = Math.cos(a) * field.radius[k] - origin.x;
+    const y = field.y[k] - origin.y;
+    const z = Math.sin(a) * field.radius[k] - origin.z;
+    const d = Math.hypot(x, y, z);
+    if (d > range || d < 2) continue;
+    const ahead = (x * dir.x + y * dir.y + z * dir.z) / d;
+    if (ahead < 0.95) continue;
+    // Angle to the rock's edge, not its centre, so big rocks are easier to lock.
+    const angle = Math.acos(Math.min(1, ahead)) - Math.atan(field.scale[k * 3] / d);
+    if (angle < best) {
+      best = angle;
+      found = true;
+      out.set(x + origin.x, y + origin.y, z + origin.z);
+    }
+  }
+  return found;
+}

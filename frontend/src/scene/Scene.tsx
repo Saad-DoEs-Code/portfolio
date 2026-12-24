@@ -8,6 +8,8 @@ import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
 import { WarpStreaks } from './WarpStreaks';
 import { Comet } from './Comet';
 import { input, shipState, worldPositions, cometState, photoCam } from '@/store/shipState';
+import { mouse, moveMouse, mouseSteering, release, useMouseFlight } from '@/store/mouseFlight';
+import { AimProbe, MouseReticle } from '@/ui/MouseReticle';
 import { TimeTrial } from './TimeTrial';
 import { Arena } from './arena/Arena';
 import { useArena, combat } from '@/store/arenaState';
@@ -96,11 +98,28 @@ export function Scene() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
 
+  // Mouse flight: the cursor steers, left button fires, right button boosts. A plain mouse with
+  // mouse flight off keeps the drag-to-look behaviour.
+  const mouseMode = (e: React.PointerEvent) => e.pointerType === 'mouse' && useMouseFlight.getState().enabled;
+  const trackMouse = (e: React.PointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    moveMouse(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+    mouse.inside = true;
+  };
   const onPointerDown = (e: React.PointerEvent) => {
+    if (mouseMode(e)) {
+      trackMouse(e);
+      if (mouseSteering()) {
+        if (e.button === 0) mouse.fire = true;
+        if (e.button === 2) mouse.boost = true;
+        if (e.button === 0 || e.button === 2) return;
+      }
+    }
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (mouseMode(e)) trackMouse(e);
     const last = pointers.current.get(e.pointerId);
     if (!last) return;
     // Photo mode: two fingers pinch to zoom instead of looking.
@@ -122,6 +141,11 @@ export function Scene() {
     input.lookDY += dy * sens;
   };
   const endDrag = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse') {
+      if (e.type === 'pointerleave' || e.type === 'pointercancel') release();
+      else if (e.button === 0) mouse.fire = false;
+      else if (e.button === 2) mouse.boost = false;
+    }
     pointers.current.delete(e.pointerId);
     pinch.current = null;
   };
@@ -138,8 +162,12 @@ export function Scene() {
       onPointerCancel={endDrag}
       onPointerLeave={endDrag}
       onWheel={onWheel}
+      onContextMenu={(e) => {
+        if (useMouseFlight.getState().enabled) e.preventDefault();
+      }}
     >
       {contextLost && <div className="context-note" role="status">Graphics paused. Restoring the 3D view…</div>}
+      <MouseReticle />
       <Canvas
         key={canvasKey}
         frameloop={covered ? 'never' : 'always'}
@@ -216,6 +244,7 @@ export function Scene() {
           )}
           <PhotoCapture />
           {on('ship') && <Ship />}
+          <AimProbe />
           {on('ship') && <WarpStreaks />}
           {on('ship') && <SpaceDust />}
           <CameraRig />

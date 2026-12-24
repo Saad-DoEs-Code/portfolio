@@ -1196,3 +1196,26 @@ body[data-hud='compact'] .invite-card { top: calc(6.4rem + var(--safe-top)); }
   .invite-card, .duel-result, .pilots-panel, .aim-hint { animation: none; }
   .pilot-say, .my-say { animation: none; }
 }
+
+/* ---------- Mouse flight ---------- */
+body.mouse-flying .canvas-root, body.mouse-flying .canvas-root canvas { cursor: none; }
+.mouse-reticle { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.mouse-reticle .dead-zone {
+  position: absolute; left: 50%; top: 50%; width: 9vmin; height: 9vmin; transform: translate(-50%, -50%);
+  border: 1px dashed rgba(143, 211, 232, 0.18); border-radius: 50%;
+}
+.mouse-reticle .cursor-mark, .mouse-reticle .nose-mark { position: absolute; left: 0; top: 0; will-change: transform; }
+.mouse-reticle .cursor-mark::before {
+  content: ''; position: absolute; width: 26px; height: 26px; left: -13px; top: -13px;
+  border: 1.5px solid rgba(143, 211, 232, 0.85); border-radius: 50%;
+  box-shadow: 0 0 6px rgba(143, 211, 232, 0.35);
+}
+.mouse-reticle .cursor-mark::after {
+  content: ''; position: absolute; width: 4px; height: 4px; left: -2px; top: -2px; border-radius: 50%; background: var(--accent-2);
+}
+.mouse-reticle .cursor-mark.firing::before { border-color: var(--accent); box-shadow: 0 0 8px rgba(240, 180, 83, 0.5); }
+.mouse-reticle .nose-mark::before {
+  content: ''; position: absolute; width: 10px; height: 10px; left: -5px; top: -5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55); transform: rotate(45deg);
+}
+.btn.icon.mouse-btn.on { color: var(--accent-2); border-color: var(--accent-2); }

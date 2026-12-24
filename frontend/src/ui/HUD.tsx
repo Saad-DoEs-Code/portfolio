@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { finePointer, useMouseFlight } from '@/store/mouseFlight';
 import { controlsHelp, type SectionId } from '@/data/portfolio';
 import { useContent } from '@/store/useContent';
 import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
@@ -55,6 +56,8 @@ export function HUD() {
   const showPilots = useLive((s) => s.showPanel);
   const visible = useVisibleWorlds();
   const { setTarget, setHovered, toggleMuted, setQuality, setShowHelp, setShowLog, setPhotoMode } = useAppStore();
+  const mouseOn = useMouseFlight((s) => s.enabled);
+  const toggleMouse = useMouseFlight((s) => s.toggle);
   const [toastVisible, setToastVisible] = useState(false);
 
   useEffect(() => {
@@ -126,6 +129,17 @@ export function HUD() {
           {phase === 'flying' && !trialState.running && !dueling && (
             <button className="btn icon" title="Photo mode (P)" onClick={() => setPhotoMode(true)} aria-label="Photo mode">
               <CameraIcon />
+            </button>
+          )}
+          {finePointer && (
+            <button
+              className={`btn icon mouse-btn${mouseOn ? ' on' : ''}`}
+              title={mouseOn ? 'Mouse flight is on (V): click to turn it off' : 'Mouse flight (V): steer with the cursor, click to fire'}
+              aria-pressed={mouseOn}
+              aria-label="Mouse flight"
+              onClick={toggleMouse}
+            >
+              <MouseIcon />
             </button>
           )}
           <button className="btn icon" title="Render quality" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')} aria-label={`${quality === 'high' ? 'HQ' : 'LQ'}: render quality, switch to ${quality === 'high' ? 'low' : 'high'}`}>
@@ -206,5 +220,14 @@ export function HUD() {
 
       {isTouch && phase !== 'docked' && !showLog && <TouchControls canWarp={!!snap.aimedWorld && !snap.warping} />}
     </div>
+  );
+}
+
+function MouseIcon() {
+  return (
+    <svg width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <rect x="1" y="1" width="12" height="16" rx="6" />
+      <path d="M7 1v6" />
+    </svg>
   );
 }
