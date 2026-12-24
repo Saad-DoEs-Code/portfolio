@@ -51,6 +51,7 @@ export function ArenaHUD() {
   const missionId = useArena((s) => s.missionId);
   const isTouch = useAppStore((s) => s.isTouch);
   const muted = useAppStore((s) => s.muted);
+  const paused = useArena((s) => s.paused);
   const [c, setC] = useState(readCombat);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function ArenaHUD() {
   const mission = missionById(missionId);
   const countdown = status === 'countdown' ? Math.max(1, Math.ceil(COUNTDOWN - c.t)) : 0;
   const over = status === 'won' || status === 'lost';
-  const { leave, launch } = useArena.getState();
+  const { leave, launch, setPaused } = useArena.getState();
 
   return (
     <div className="hud arena-hud">
@@ -82,6 +83,11 @@ export function ArenaHUD() {
           <button className="btn icon" title={muted ? 'Unmute (M)' : 'Mute (M)'} onClick={() => { audio.init(); useAppStore.getState().toggleMuted(); }} aria-label="Toggle sound">
             {muted ? 'OFF' : 'SND'}
           </button>
+          {!over && (
+            <button className="btn small" onClick={() => setPaused(!paused)} title="Pause (P)">
+              {paused ? 'Resume' : isTouch ? 'Pause' : 'Pause (P)'}
+            </button>
+          )}
           <button className="btn small" onClick={leave} title="Leave the mission (Esc)">
             {isTouch ? 'Leave' : 'Leave (Esc)'}
           </button>
@@ -103,16 +109,31 @@ export function ArenaHUD() {
         {!c.survival && <Bar label="Beacon" value={c.beacon} max={BEACON_HP} tone="beacon" />}
       </div>
 
-      {countdown > 0 && (
+      {countdown > 0 && !paused && (
         <div className="arena-center">
           <b className="count" key={countdown}>{countdown}</b>
           <span>{c.survival ? 'Survive as long as you can' : 'Protect the beacon'}</span>
         </div>
       )}
-      {!countdown && !over && c.message && (
+      {!countdown && !over && !paused && c.message && (
         <div className={`arena-center ${c.message.big ? '' : 'small'}`} key={c.message.text}>
           <b>{c.message.text}</b>
           {c.breakLeft > 0 && <span>next wave in {c.breakLeft}</span>}
+        </div>
+      )}
+
+      {paused && !over && (
+        <div className="arena-results arena-paused" role="dialog" aria-label="Paused">
+          <h2>Paused</h2>
+          <p>{isTouch ? 'The run is frozen until you resume.' : 'The run is frozen. Press P to resume or Esc to leave.'}</p>
+          <div className="actions">
+            <button className="btn primary" onClick={() => setPaused(false)} autoFocus>
+              Resume
+            </button>
+            <button className="btn" onClick={leave}>
+              Leave mission
+            </button>
+          </div>
         </div>
       )}
 

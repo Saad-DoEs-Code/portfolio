@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAppStore } from '@/store/useAppStore';
@@ -215,6 +215,8 @@ export function Arena() {
     }),
     [],
   );
+  // Passed in as props, so R3F does not own them: free them when the arena closes.
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo]);
 
   const typeMeshes = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const shieldDomes = useRef<THREE.InstancedMesh>(null);
@@ -255,7 +257,7 @@ export function Arena() {
   }, []);
 
   useFrame((state, rawDt) => {
-    if (!combat.active) return;
+    if (!combat.active || useArena.getState().paused) return;
     // A new run starts at t = 0: clear timers left over from the previous one.
     if (combat.t === 0) {
       lastBump.current = -10;

@@ -1,7 +1,9 @@
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Suspense, useEffect, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { PerformanceMonitor } from '@react-three/drei';
+import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
+import { EffectComposer, Bloom, Vignette, ToneMapping } from '@react-three/postprocessing';
 import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
 import { WarpStreaks } from './WarpStreaks';
 import { Comet } from './Comet';
@@ -25,9 +27,13 @@ import { on, forcedDpr } from '@/debug';
 /** Flips the store to 'ready' once the first frame has actually been drawn (shaders compiled). */
 function ReadySignal() {
   const done = useRef(false);
+  const { gl, scene, camera } = useThree();
   useFrame(() => {
     if (done.current) return;
     done.current = true;
+    // The first frame only compiles what the camera sees. Compile the rest now, behind the
+    // launch menu, so worlds behind the ship don't stutter the first time they come into view.
+    gl.compile(scene, camera);
     // Give the GPU a beat to finish compiling before we let the user launch.
     setTimeout(() => {
       if (useAppStore.getState().phase === 'loading') useAppStore.getState().setPhase('ready');
@@ -42,15 +48,38 @@ function Effects() {
   return (
     <EffectComposer multisampling={0}>
       <Bloom luminanceThreshold={0.72} luminanceSmoothing={0.3} intensity={0.9} mipmapBlur radius={0.6} />
+      {/* The composer turns off the renderer's tone mapping, so apply the same ACES curve here
+          or high quality renders with different colours from low. */}
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette eskil={false} offset={0.15} darkness={0.75} />
     </EffectComposer>
   );
+}
+
+/** Drops to low quality once if the frame rate stays poor, unless the visitor picked a setting. */
+let autoDropped = false;
+function onSlow() {
+  const s = useAppStore.getState();
+  if (autoDropped || s.quality === 'low' || s.qualityPicked) return;
+  autoDropped = true;
+  s.setQuality('low', false);
+  s.notify('Switched to low quality to keep it smooth');
 }
 
 export function Scene() {
   const quality = useAppStore((s) => s.quality);
   const worlds = useVisibleWorlds();
   const inArena = useArena((st) => st.inArena);
+  // A full-screen game or demo covers the 3D view, so stop drawing it.
+  const covered = useAppStore((s) => !!s.activeGame || !!s.activeEmbed);
+  // GPU resets (phone sleep, driver update, too many tabs) lose the WebGL context. Remount the
+  // canvas when the browser gives it back; fall back to the classic view if it never does.
+  const [contextLost, setContextLost] = useState(false);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const [failed, setFailed] = useState(false);
+  // Only the live canvas may report loss: R3F force-loses the old one when it unmounts.
+  const liveCanvas = useRef<HTMLCanvasElement | null>(null);
+  if (failed) throw new Error('WebGL context was lost and not restored');
   useEffect(() => {
     document.body.dataset.quality = quality;
   }, [quality]);
@@ -109,12 +138,36 @@ export function Scene() {
       onPointerLeave={endDrag}
       onWheel={onWheel}
     >
+      {contextLost && <div className="context-note" role="status">Graphics paused. Restoring the 3D view…</div>}
       <Canvas
+        key={canvasKey}
+        frameloop={covered ? 'never' : 'always'}
         dpr={forcedDpr ?? (quality === 'high' ? [1, 1.5] : 1)}
         camera={{ fov: 60, near: 0.1, far: 4000, position: [0, 8, 60] }}
         gl={{ antialias: quality === 'high', powerPreference: 'high-performance', alpha: false }}
         onCreated={(state) => {
           const { gl } = state;
+          const canvas = gl.domElement;
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute(
+            'aria-label',
+            'A 3D solar system. Each planet is a section of the portfolio; use the section buttons to open them.',
+          );
+          liveCanvas.current = canvas;
+          let restoreTimer = 0;
+          canvas.addEventListener('webglcontextlost', (e) => {
+            if (canvas !== liveCanvas.current) return;
+            e.preventDefault(); // tells the browser we want the context back
+            setContextLost(true);
+            restoreTimer = window.setTimeout(() => setFailed(true), 6000);
+          });
+          canvas.addEventListener('webglcontextrestored', () => {
+            if (canvas !== liveCanvas.current) return;
+            liveCanvas.current = null;
+            window.clearTimeout(restoreTimer);
+            setContextLost(false);
+            setCanvasKey((k) => k + 1);
+          });
           if (import.meta.env.DEV) {
             const w = window as unknown as {
               __r3f: typeof state;
@@ -137,10 +190,11 @@ export function Scene() {
           const info = ctx.getExtension('WEBGL_debug_renderer_info');
           const renderer = info ? String(ctx.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
           if (/intel|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe/i.test(renderer)) {
-            useAppStore.getState().setQuality('low');
+            useAppStore.getState().setQuality('low', false);
           }
         }}
       >
+        <PerformanceMonitor onDecline={onSlow} flipflops={1} />
         <Suspense fallback={null}>
           {on('nebula') && <Nebula />}
           {on('stars') && <Starfield />}

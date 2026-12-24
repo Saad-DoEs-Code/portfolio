@@ -663,8 +663,9 @@ export const controlsHelp = {
     ['Shift', 'Boost. Hold it while aimed at a world to warp'],
     ['Space', 'Fire'],
     ['L', "Ship's log: badges, paints"],
-    ['P', 'Photo mode'],
+    ['P', 'Photo mode (pause in a mission)'],
     ['Esc', 'Cancel autopilot / close'],
+    ['Gamepad', 'Left stick to fly, right stick to look, RT to fire, Start to pause'],
   ],
   touch: [
     ['Tap a world', 'Autopilot there'],

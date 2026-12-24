@@ -5,7 +5,8 @@ import { useArena } from '@/store/arenaState';
 
 const held = new Set<string>();
 
-function recompute() {
+/** Rebuilds the flight input from the keys held right now. Also used when a gamepad goes idle. */
+export function recompute() {
   input.forward = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
   input.yaw = (held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0) - (held.has('KeyD') || held.has('ArrowRight') ? 1 : 0);
   input.pitch = (held.has('ArrowUp') || held.has('KeyR') ? 1 : 0) - (held.has('ArrowDown') || held.has('KeyF') ? 1 : 0);
@@ -24,7 +25,11 @@ export function useKeyboard() {
       if (isTyping(e)) return;
       const s = useAppStore.getState();
       const arena = useArena.getState();
-      if (arena.inArena && (e.code === 'KeyL' || e.code === 'KeyP')) return;
+      if (arena.inArena && e.code === 'KeyP') {
+        arena.setPaused(!arena.paused);
+        return;
+      }
+      if (arena.inArena && e.code === 'KeyL') return;
       if (e.code === 'Escape') {
         if (arena.inArena) arena.leave();
         else if (s.photoMode) s.setPhotoMode(false);

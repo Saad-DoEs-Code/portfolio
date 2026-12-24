@@ -24,6 +24,8 @@ interface AppState {
   hovered: SectionId | null;
   muted: boolean;
   quality: Quality;
+  /** True once the visitor chose a quality themselves; auto-detection then leaves it alone. */
+  qualityPicked: boolean;
   isTouch: boolean;
   score: number;
   artifactFound: boolean;
@@ -66,7 +68,7 @@ interface AppState {
   setHovered: (id: SectionId | null) => void;
   toggleMuted: () => void;
   setMuted: (m: boolean) => void;
-  setQuality: (q: Quality) => void;
+  setQuality: (q: Quality, picked?: boolean) => void;
   addScore: (n: number) => void;
   foundArtifact: () => void;
   addFragment: () => void;
@@ -145,6 +147,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   hovered: null,
   muted: true,
   quality: autoQuality(),
+  qualityPicked: false,
   isTouch: isTouchDevice,
   score: saved.score ?? 0,
   artifactFound: saved.artifactFound ?? false,
@@ -182,7 +185,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setHovered: (hovered) => set({ hovered }),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),
   setMuted: (muted) => set({ muted }),
-  setQuality: (quality) => set({ quality }),
+  setQuality: (quality, picked = true) => set((s) => ({ quality, qualityPicked: s.qualityPicked || picked })),
   addScore: (n) => set((s) => ({ score: s.score + n })),
   foundArtifact: () => set({ artifactFound: true }),
   addFragment: () =>

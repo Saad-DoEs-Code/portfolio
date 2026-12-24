@@ -6,26 +6,17 @@ import { initialSection } from '@/hooks/useHistorySync';
 import { audio } from '@/audio/AudioEngine';
 import { autoLaunch } from '@/debug';
 
-const STEPS = ['compiling shaders', 'placing worlds', 'seeding belts', 'ready'];
-
 export function LaunchScreen() {
   const profile = useContent((s) => s.profile);
   const site = useContent((s) => s.site);
   const phase = useAppStore((s) => s.phase);
   const isTouch = useAppStore((s) => s.isTouch);
-  const [step, setStep] = useState(0);
   const [sound, setSound] = useState(true);
   const [showControls, setShowControls] = useState(false);
 
-  useEffect(() => {
-    if (step >= STEPS.length - 1) return;
-    const id = setTimeout(() => setStep((n) => n + 1), 450 + Math.random() * 300);
-    return () => clearTimeout(id);
-  }, [step]);
-
-  const ready = step >= STEPS.length - 1 && phase === 'ready';
+  // Ready means the first frame has been drawn and every shader compiled, not a timer.
+  const ready = phase === 'ready';
   const hidden = phase === 'flying' || phase === 'orbiting' || phase === 'docked';
-  const progress = Math.min(100, Math.round((step / (STEPS.length - 1)) * 80 + (phase === 'ready' ? 20 : 0)));
 
   const launch = () => {
     const s = useAppStore.getState();
@@ -106,10 +97,7 @@ export function LaunchScreen() {
       </ul>
 
       <div className="menu-foot">
-        <span>{ready ? 'Ready' : `${STEPS[step]}…`}</span>
-        <span className="bar">
-          <i style={{ transform: `scaleX(${progress / 100})` }} />
-        </span>
+        <span role="status">{ready ? 'Ready' : 'Building the solar system…'}</span>
       </div>
     </div>
   );

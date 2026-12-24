@@ -7,6 +7,7 @@ import { GamePlayer } from '@/ui/GamePlayer';
 import { ShipLogLayer } from '@/ui/ShipLog';
 import { ArenaFade } from '@/ui/ArenaHUD';
 import { ClassicView, canUseWebGL } from '@/ui/ClassicView';
+import { useGamepad } from './hooks/useGamepad';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { useHistorySync } from '@/hooks/useHistorySync';
 import { useAudioSync } from '@/audio/useAudioSync';
@@ -45,6 +46,7 @@ export default function App() {
 
 function SpaceApp({ onFail }: { onFail: () => void }) {
   useKeyboard();
+  useGamepad();
   useAudioSync();
   useHistorySync();
   useEffect(() => watchBadges(), []);

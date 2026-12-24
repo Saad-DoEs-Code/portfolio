@@ -155,6 +155,9 @@ interface ArenaUI {
   /** Black fade over the screen while switching between the system and the arena. */
   fading: boolean;
   result: ArenaResult | null;
+  /** Frozen mid-mission: the simulation and the ship stop until resumed. */
+  paused: boolean;
+  setPaused: (paused: boolean) => void;
   launch: (missionId: string) => void;
   /** Back to the solar system, docked at Bastion with the mission board open. */
   leave: () => void;
@@ -171,6 +174,13 @@ export const useArena = create<ArenaUI>((set, get) => ({
   status: 'idle',
   fading: false,
   result: null,
+  paused: false,
+
+  setPaused: (paused) => {
+    const { inArena, status } = get();
+    if (paused && (!inArena || (status !== 'countdown' && status !== 'playing'))) return;
+    set({ paused });
+  },
 
   launch: (missionId) => {
     if (switching) return;
@@ -188,7 +198,7 @@ export const useArena = create<ArenaUI>((set, get) => ({
       resetCombat(missionId);
       placeShip(new THREE.Vector3(0, 3, 42), new THREE.Quaternion());
       useAppStore.getState().setTarget(null);
-      set({ inArena: true, missionId, status: 'countdown', result: null });
+      set({ inArena: true, missionId, status: 'countdown', result: null, paused: false });
       if (window.history.state?.orbital !== 'arena') window.history.pushState({ orbital: 'arena' }, '', `${base()}#bastion-${missionId}`);
       setTimeout(() => {
         set({ fading: false });
@@ -203,7 +213,7 @@ export const useArena = create<ArenaUI>((set, get) => ({
     set({ fading: true });
     setTimeout(() => {
       combat.active = false;
-      set({ inArena: false, status: 'idle', result: null });
+      set({ inArena: false, status: 'idle', result: null, paused: false });
       if (window.history.state?.orbital === 'arena') window.history.replaceState(null, '', base());
       // Reappear beside Bastion with the mission board open.
       const wp = worldPositions.get('bastion');
@@ -362,3 +372,10 @@ export function arenaFire(muzzle: THREE.Vector3, quat: THREE.Quaternion, shipVel
 }
 
 export { ARENA_RADIUS };
+
+// Switching tabs or apps mid-fight pauses instead of letting the run die in the background.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) useArena.getState().setPaused(true);
+  });
+}

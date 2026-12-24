@@ -171,8 +171,6 @@ h1, h2, h3, h4 {
 .menu-list button:focus-visible { outline: none; }
 .menu-list button[disabled] { color: var(--ink-3); cursor: default; transform: none; border-left-color: transparent; }
 .menu-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.1em; display: flex; gap: 1.5rem; align-items: center; }
-.menu-foot .bar { width: 120px; height: 1px; background: var(--line); position: relative; }
-.menu-foot .bar i { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transition: transform 0.25s ease-out; }
 .menu-help { max-width: 380px; margin: 0 0 1.25rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
 .menu-help table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .menu-help td { padding: 0.2rem 0; color: var(--ink-2); }
@@ -1046,3 +1044,14 @@ body[data-hud='compact'] .arena-center { top: 40%; }
   outline-offset: 2px;
 }
 .touch-hint { font: inherit; text-align: center; cursor: pointer; }
+
+.context-note {
+  position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 30;
+  font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; color: var(--ink-2);
+  background: var(--paper); border: 1px solid var(--line-strong); padding: 0.6rem 1rem; border-radius: var(--radius);
+}
+.arena-paused p { color: var(--ink-2); margin: 0 0 1.1rem; }
+
+/* Static launch shell in index.html, shown until React takes over. */
+.shell-links { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; gap: 1.25rem; font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.shell-links a { color: var(--ink); }

@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useArena } from '@/store/arenaState';
 import { worlds, SUN, comet, type World } from '@/data/portfolio';
 import { useAppStore } from '@/store/useAppStore';
 import { shipState, input, worldPositions, cometState, trialState } from '@/store/shipState';
@@ -228,6 +229,7 @@ export function Ship() {
   };
 
   useFrame((state, rawDt) => {
+    if (useArena.getState().paused) return;
     const dt = Math.min(rawDt, 0.05);
     const t = state.clock.elapsedTime;
     const s = useAppStore.getState();

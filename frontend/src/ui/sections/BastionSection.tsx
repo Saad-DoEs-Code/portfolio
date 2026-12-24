@@ -111,7 +111,7 @@ export function BastionSection() {
             <div className="controls">
               {isTouch
                 ? 'Stick to fly, second finger to aim, hold Fire. Shots bend slightly toward targets near your nose.'
-                : 'W and S to thrust, A and D to turn, arrow keys to climb, drag to aim, Space to fire and Shift to boost. Shielded enemies only take hits from behind.'}
+                : 'W and S to thrust, A and D to turn, arrow keys to climb, drag to aim, Space to fire, Shift to boost and P to pause. A gamepad works too. Shielded enemies only take hits from behind.'}
             </div>
             <div className="difficulty" role="radiogroup" aria-label="Difficulty">
               {DIFFICULTY_ORDER.map((d) => {
