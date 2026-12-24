@@ -60,6 +60,12 @@ export interface Shot {
 
 export const now = () => performance.now() / 1000;
 
+/** Quick messages. A fixed list (the relay checks the index), so there is no free text to moderate. */
+export const EMOTES = ['Hello!', 'Follow me', 'Nice flying', 'Good game'] as const;
+export const FOLLOW_ME = 1;
+const EMOTE_SECONDS = 4;
+const BEACON_SECONDS = 10;
+
 /** Mutable, per-frame live data. */
 export const live = {
   id: null as string | null,
@@ -71,6 +77,8 @@ export const live = {
   booms: [] as THREE.Vector3[],
   /** Impact sparks (duel hits), drained by the scene. */
   sparks: [] as THREE.Vector3[],
+  /** A pilot who said "Follow me": shown with an edge marker until `until` (local time). */
+  beacon: { id: null as string | null, until: 0, screen: { x: 0, y: 0, onScreen: false, behind: false, distance: 0 } },
 };
 
 /** The duel as the ship and scene see it. */
@@ -106,8 +114,14 @@ export interface DuelView {
   kosToWin: number;
   hull: Record<string, number>;
   kos: Record<string, number>;
-  /** Set when it is over: winner id (or null for a draw) and why. */
-  result: { winner: string | null; reason: string } | null;
+  /** Set when it is over: winner id (or null for a draw), why, and whether it counts on the leaderboard. */
+  result: { winner: string | null; reason: string; ranked: boolean } | null;
+}
+export interface LadderRow {
+  name: string;
+  wins: number;
+  losses: number;
+  kos: number;
 }
 
 interface LiveStore {
@@ -123,6 +137,10 @@ interface LiveStore {
   duel: DuelView | null;
   maxHull: number;
   showPanel: boolean;
+  /** Top duelists by wins, from the relay. */
+  ladder: LadderRow[];
+  /** Latest quick message per pilot (mine too), cleared after a few seconds. */
+  emotes: Record<string, { e: number; at: number }>;
   setEnabled: (on: boolean) => void;
   setShowPanel: (v: boolean) => void;
 }
@@ -147,6 +165,8 @@ export const useLive = create<LiveStore>((set) => ({
   duel: null,
   maxHull: 100,
   showPanel: false,
+  ladder: [],
+  emotes: {},
   setEnabled: (enabled) => {
     try {
       if (enabled) localStorage.removeItem(OPT_OUT_KEY);
@@ -349,7 +369,13 @@ function onMessage(m: Msg) {
       live.pilots.clear();
       live.echoes = (m.echoes as EchoTrack[]) ?? [];
       const rules = m.rules as { hull: number };
-      useLive.setState({ status: 'online', myId: live.id, myName: m.name as string, maxHull: rules?.hull ?? 100 });
+      useLive.setState({
+        status: 'online',
+        myId: live.id,
+        myName: m.name as string,
+        maxHull: rules?.hull ?? 100,
+        ladder: Array.isArray(m.ladder) ? (m.ladder as LadderRow[]) : [],
+      });
       for (const p of m.pilots as RosterEntry[]) upsertRoster(p);
       syncRoster();
       connection.welcomed();
@@ -448,6 +474,20 @@ function onMessage(m: Msg) {
     case 'duelEnd':
       endDuel(m);
       break;
+    case 'ladder':
+      if (Array.isArray(m.top)) useLive.setState({ ladder: m.top as LadderRow[] });
+      break;
+    case 'emote': {
+      const id = m.id as string;
+      const e = m.e as number;
+      if (!live.pilots.has(id) || !(e >= 0 && e < EMOTES.length)) break;
+      showEmote(id, e);
+      if (e === FOLLOW_ME) {
+        live.beacon.id = id;
+        live.beacon.until = now() + BEACON_SECONDS;
+      }
+      break;
+    }
     case 'pong':
       break;
   }
@@ -565,7 +605,7 @@ function endDuel(m: Msg) {
   const d = useLive.getState().duel;
   finishDuelLocally();
   if (!d) return;
-  const result = { winner: m.winner as string | null, reason: m.reason as string };
+  const result = { winner: m.winner as string | null, reason: m.reason as string, ranked: m.ranked === true };
   useLive.setState({ duel: { ...d, hull: m.hull as Record<string, number>, kos: m.kos as Record<string, number>, result } });
   // Credits need a real fight: a forfeit or walk-out before any kill pays nothing.
   const earned = !!live.id && result.winner === live.id && ((m.kos as Record<string, number>)[live.id] ?? 0) > 0;
@@ -575,6 +615,21 @@ function endDuel(m: Msg) {
     if (useLive.getState().duel?.result === result) useLive.setState({ duel: null });
   }, 5000);
 }
+
+function showEmote(id: string, e: number) {
+  const at = now();
+  useLive.setState((s) => ({ emotes: { ...s.emotes, [id]: { e, at } } }));
+  window.setTimeout(() => {
+    useLive.setState((s) => {
+      if (s.emotes[id]?.at !== at) return s;
+      const rest = { ...s.emotes };
+      delete rest[id];
+      return { emotes: rest };
+    });
+  }, EMOTE_SECONDS * 1000);
+}
+
+let lastEmote = 0;
 
 function finishDuelLocally() {
   duel.active = false;
@@ -605,6 +660,15 @@ export const liveActions = {
   },
   rename(name: string) {
     connection.send({ t: 'name', name });
+  },
+  /** Say one of the quick messages to everyone in this system. */
+  emote(e: number) {
+    if (!connection.online || !live.id || !(e >= 0 && e < EMOTES.length)) return;
+    // The relay drops messages closer together than this, so do not pretend they were sent.
+    if (now() - lastEmote < 1.6) return;
+    lastEmote = now();
+    connection.send({ t: 'emote', e });
+    showEmote(live.id, e);
   },
   /** Every shot is shown to the room; only shots in a duel can hit anyone. */
   fire(muzzle: THREE.Vector3, quat: THREE.Quaternion) {

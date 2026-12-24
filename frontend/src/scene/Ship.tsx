@@ -82,6 +82,28 @@ function collideSphere(pos: THREE.Vector3, vel: THREE.Vector3, center: THREE.Vec
   return -vn;
 }
 
+// Gentle gravity in free flight: enough to bend a flyby and drift an idle ship, never enough to
+// fight the engines. It fades out at the edge of each world's capture zone, so gravity alone never
+// pulls you into orbit (that stays your choice), and near the sun's surface. Strength grows with
+// size, like real surface gravity.
+const SUN_PULL = 150;
+const WORLD_PULL = 4;
+const pull = new THREE.Vector3();
+function addGravity(pos: THREE.Vector3, vel: THREE.Vector3, dt: number) {
+  const towards = (center: THREE.Vector3, inner: number, mu: number) => {
+    pull.subVectors(center, pos);
+    const d = pull.length();
+    if (d < 1e-3) return;
+    const fade = THREE.MathUtils.smoothstep(d, inner, inner + 5);
+    vel.addScaledVector(pull, ((mu / (d * d)) * fade * dt) / d);
+  };
+  towards(ORIGIN, SUN.radius + 2, SUN_PULL);
+  for (const w of worlds) {
+    const c = worldPositions.get(w.id);
+    if (c) towards(c, dockRadius(w) + 1.5, WORLD_PULL * w.radius * w.radius * w.radius);
+  }
+}
+
 const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 export function Ship() {
@@ -447,6 +469,8 @@ export function Ship() {
       const accel = input.forward * (boost ? BOOST_SPEED : MAX_SPEED) * DRAG;
       vel.addScaledVector(fwd, accel * dt);
       vel.multiplyScalar(Math.exp(-DRAG * dt));
+      // Not in a duel, a ring trial or the arena, where it would change the rules mid-run.
+      if (!duel.active && !trialState.running && !combat.active && !useArena.getState().inArena) addGravity(pos, vel, dt);
       pos.addScaledVector(vel, dt);
       collide(pos, vel, t, null);
       shipState.speed = vel.length();

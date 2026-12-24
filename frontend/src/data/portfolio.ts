@@ -666,6 +666,7 @@ export const controlsHelp = {
     ['P', 'Photo mode (pause in a mission)'],
     ['O', 'Other pilots online'],
     ['C', 'Challenge the pilot ahead to a duel'],
+    ['1 – 4', 'Quick messages to other pilots'],
     ['Esc', 'Cancel autopilot / close'],
     ['Gamepad', 'Left stick to fly, right stick to look, RT to fire, Start to pause'],
   ],

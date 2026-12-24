@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { live, duel, now, useLive, INTERP_DELAY, type EchoTrack, type RemotePilot } from '@/net/live';
+import { live, duel, now, useLive, EMOTES, INTERP_DELAY, type EchoTrack, type RemotePilot } from '@/net/live';
 import { paintById } from '@/store/progress';
 import { shipState } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
@@ -149,6 +149,7 @@ function useEngine() {
 }
 
 function RemoteShip({ id, paint, name }: { id: string; paint: string; name: string }) {
+  const say = useLive((s) => s.emotes[id]);
   const group = useRef<THREE.Group>(null);
   const tag = useRef<HTMLDivElement>(null);
   const { engine, exhaust, body, update } = useEngine();
@@ -183,6 +184,11 @@ function RemoteShip({ id, paint, name }: { id: string; paint: string; name: stri
       <ShipModel paint={p} bodyRef={body} engineRef={engine} exhaustRef={exhaust} />
       <Html position={[0, 1.6, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
         <div ref={tag} className="pilot-tag" style={{ ['--glow' as string]: p.glow }}>
+          {say && (
+            <b className="pilot-say" key={say.at}>
+              {EMOTES[say.e]}
+            </b>
+          )}
           <span>{name}</span>
         </div>
       </Html>
@@ -493,22 +499,30 @@ function Particles() {
 const tmpColor = new THREE.Color();
 
 /** Where the duel foe sits on screen, for the HUD's edge marker. */
+type ScreenSpot = typeof duel.screen;
+
+/** Where a pilot sits on screen (or which way to turn), for the HUD's markers. */
+function track(sc: ScreenSpot, pilot: RemotePilot | undefined, camera: THREE.Camera) {
+  if (!pilot || !pilot.visible) {
+    sc.onScreen = false;
+    sc.distance = 0;
+    return;
+  }
+  sc.distance = pilot.pos.distanceTo(shipState.position);
+  const rel = tmpV.copy(pilot.pos).applyMatrix4(camera.matrixWorldInverse);
+  sc.behind = rel.z > 0;
+  const ndc = tmpW.copy(pilot.pos).project(camera);
+  sc.x = sc.behind ? -ndc.x : ndc.x;
+  sc.y = sc.behind ? -ndc.y : ndc.y;
+  sc.onScreen = !sc.behind && Math.abs(ndc.x) < 0.95 && Math.abs(ndc.y) < 0.92;
+}
+
 function FoeTracker() {
   useFrame(({ camera }) => {
-    const sc = duel.screen;
-    const foe = duel.active && duel.foeId ? live.pilots.get(duel.foeId) : undefined;
-    if (!foe || !foe.visible) {
-      sc.onScreen = false;
-      sc.distance = 0;
-      return;
-    }
-    sc.distance = foe.pos.distanceTo(shipState.position);
-    const rel = tmpV.copy(foe.pos).applyMatrix4(camera.matrixWorldInverse);
-    sc.behind = rel.z > 0;
-    const ndc = tmpW.copy(foe.pos).project(camera);
-    sc.x = sc.behind ? -ndc.x : ndc.x;
-    sc.y = sc.behind ? -ndc.y : ndc.y;
-    sc.onScreen = !sc.behind && Math.abs(ndc.x) < 0.95 && Math.abs(ndc.y) < 0.92;
+    track(duel.screen, duel.active && duel.foeId ? live.pilots.get(duel.foeId) : undefined, camera);
+    const b = live.beacon;
+    const on = !!b.id && now() < b.until && !duel.active;
+    track(b.screen, on && b.id ? live.pilots.get(b.id) : undefined, camera);
   });
   return null;
 }

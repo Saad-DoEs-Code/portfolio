@@ -183,4 +183,5 @@ backup into `backend/`), fix ownership as in step 5, start the service.
 | `DJANGO_HSTS_SECONDS` | HTTPS-only memory in browsers. Starts at 1 day; raise to `31536000` after a few weeks without problems. |
 | `LLM_PROVIDER`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` | Live demo providers. |
 | `DEMO_RATE_LIMIT_PER_HOUR` | Requests per visitor per demo per hour. |
+| `LIVE_LADDER_FILE`, `LIVE_ECHO_FILE` | Optional. Where the relay keeps the duel board and echo flights (default `backend/cache/`). |
 | `LIVE_ALLOWED_ORIGINS` | Optional. Sites allowed to connect to the live relay; defaults to `DJANGO_CSRF_TRUSTED_ORIGINS`. |

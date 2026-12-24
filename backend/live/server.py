@@ -74,6 +74,13 @@ ECHO_MIN_SAMPLES = 30
 ECHO_KEEP = 24
 ECHO_SEND = 3
 
+# Quick messages: a fixed list, so there is no free text to moderate. Indexes match the client.
+EMOTES = 4
+EMOTE_INTERVAL = 1.5
+# Duel leaderboard
+LADDER_KEEP = 200
+LADDER_SHOW = 10
+
 PAINTS = {"standard", "aurora", "ember", "crimson", "gold"}
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{1,15}$")
 BLOCKED = ("fuck", "shit", "cunt", "nigg", "fag", "rape", "nazi", "hitler", "porn", "sex")
@@ -168,6 +175,7 @@ class Pilot:
     duel: Duel | None = None
     echo: list[list[float]] = field(default_factory=list)
     echo_at: float = 0.0
+    last_emote: float = 0.0
 
     def card(self) -> dict:
         return {"id": self.id, "name": self.name, "paint": self.paint}
@@ -251,8 +259,74 @@ class Echoes:
             log.exception("Could not save echoes")
 
 
+class Ladder:
+    """Duel wins by callsign, kept in a small JSON file. Callsigns are not accounts, so this is a
+    friendly scoreboard, not a ranking anyone can rely on."""
+
+    def __init__(self, path: Path | None):
+        self.path = path
+        self.rows: dict[str, dict] = {}
+        self.dirty = False
+        if path and path.exists():
+            try:
+                data = json.loads(path.read_text("utf-8"))
+                for row in data if isinstance(data, list) else []:
+                    if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+                        continue
+                    name = clean_name(row["name"], "")
+                    try:
+                        counts = {k: max(0, int(row.get(k, 0))) for k in ("wins", "losses", "kos")}
+                    except (ValueError, TypeError):
+                        continue
+                    if name:
+                        self.rows[name.lower()] = {"name": name, **counts}
+            except (OSError, ValueError):
+                log.warning("Could not read %s; starting with an empty leaderboard", path)
+
+    def row(self, name: str) -> dict:
+        return self.rows.setdefault(name.lower(), {"name": name, "wins": 0, "losses": 0, "kos": 0})
+
+    def record(self, winner: Pilot, loser: Pilot, winner_kos: int, loser_kos: int) -> None:
+        w = self.row(winner.name)
+        w["name"] = winner.name
+        w["wins"] += 1
+        w["kos"] += winner_kos
+        lo = self.row(loser.name)
+        lo["name"] = loser.name
+        lo["losses"] += 1
+        lo["kos"] += loser_kos
+        if len(self.rows) > LADDER_KEEP:
+            keep = sorted(self.rows.items(), key=lambda kv: (-kv[1]["wins"], -kv[1]["kos"]))[:LADDER_KEEP]
+            self.rows = dict(keep)
+        self.dirty = True
+
+    def top(self) -> list[dict]:
+        ranked = [r for r in self.rows.values() if r["wins"] > 0]
+        ranked.sort(key=lambda r: (-r["wins"], -r["kos"], r["losses"], r["name"].lower()))
+        return ranked[:LADDER_SHOW]
+
+    def save(self) -> None:
+        if not self.dirty or not self.path:
+            return
+        self.dirty = False
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(list(self.rows.values()), separators=(",", ":")), "utf-8")
+            os.replace(tmp, self.path)
+        except OSError:
+            log.exception("Could not save the leaderboard")
+
+
 class LiveServer:
-    def __init__(self, *, origins: list[str] | None, trust_proxy: bool, echo_file: Path | None):
+    def __init__(
+        self,
+        *,
+        origins: list[str] | None,
+        trust_proxy: bool,
+        echo_file: Path | None,
+        ladder_file: Path | None = None,
+    ):
         self.origins = origins
         self.trust_proxy = trust_proxy
         self.rooms: list[Room] = []
@@ -260,6 +334,7 @@ class LiveServer:
         # challenged pilot id -> (challenger, expiry)
         self.invites: dict[str, tuple[Pilot, float]] = {}
         self.echoes = Echoes(echo_file)
+        self.ladder = Ladder(ladder_file)
         self.duels: set[Duel] = set()
 
     # ------------------------------------------------------------------ connections
@@ -321,6 +396,7 @@ class LiveServer:
             "room": room.id,
             "pilots": [p.card() for p in room.others(me)],
             "echoes": self.echoes.pick(),
+            "ladder": self.ladder.top(),
             "rules": {"hull": HULL, "damage": DAMAGE, "kos": KOS_TO_WIN, "seconds": DUEL_SECONDS, "boltSpeed": BOLT_SPEED},
         })
         room.broadcast({"t": "join", **me.card()}, skip=me)
@@ -403,6 +479,13 @@ class LiveServer:
                 me.paint = paint
                 if me.room:
                     me.room.broadcast({"t": "repaint", "id": me.id, "paint": paint}, skip=me)
+        elif kind == "emote":
+            e = msg.get("e")
+            if not isinstance(e, int) or isinstance(e, bool) or not 0 <= e < EMOTES:
+                raise Reject("bad emote")
+            if now - me.last_emote >= EMOTE_INTERVAL and me.room:
+                me.last_emote = now
+                me.room.broadcast({"t": "emote", "id": me.id, "e": e}, skip=me)
         elif kind == "ping":
             me.send({"t": "pong", "n": msg.get("n") if isinstance(msg.get("n"), int) else 0})
         else:
@@ -529,7 +612,16 @@ class LiveServer:
             return
         duel.over = True
         self.duels.discard(duel)
-        msg = {"t": "duelEnd", "winner": winner.id if winner else None, "reason": reason, **duel.public()}
+        # A win counts on the leaderboard if it was earned (at least one kill) against a ship from
+        # a different address, so one person with two tabs cannot farm it.
+        ranked = False
+        if winner is not None:
+            loser = duel.other(winner)
+            won_kos = duel.kos.get(winner.id, 0)
+            if won_kos > 0 and winner.ip != loser.ip:
+                ranked = True
+                self.ladder.record(winner, loser, won_kos, duel.kos.get(loser.id, 0))
+        msg = {"t": "duelEnd", "winner": winner.id if winner else None, "reason": reason, "ranked": ranked, **duel.public()}
         for p in (duel.a, duel.b):
             if p.duel is duel:
                 p.duel = None
@@ -537,6 +629,10 @@ class LiveServer:
         room = duel.a.room or duel.b.room
         if room:
             room.broadcast({"t": "duelOff", "a": duel.a.id, "b": duel.b.id})
+        if ranked:
+            top = {"t": "ladder", "top": self.ladder.top()}
+            for r in self.rooms:
+                r.broadcast(top)
 
     def step_duel(self, duel: Duel, now: float, dt: float) -> None:
         for p in (duel.a, duel.b):
@@ -618,6 +714,7 @@ class LiveServer:
                 if now - last_save > 30:
                     last_save = now
                     self.echoes.save()
+                    self.ladder.save()
             except Exception:  # one bad tick must never stop the relay
                 log.exception("tick failed")
 
@@ -684,3 +781,4 @@ async def run(*, host: str = "127.0.0.1", port: int = 8765, unix_path: str | Non
     finally:
         ticker.cancel()
         live.echoes.save()
+        live.ladder.save()

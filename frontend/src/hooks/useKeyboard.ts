@@ -43,6 +43,11 @@ export function useKeyboard() {
         if (!lv.showPanel) s.setShowHelp(false);
         return;
       }
+      // Quick messages to other pilots.
+      if (launched && !arena.inArena && lv.status === 'online' && /^Digit[1-4]$/.test(e.code)) {
+        liveActions.emote(Number(e.code.slice(5)) - 1);
+        return;
+      }
       if (e.code === 'KeyC' && launched && !arena.inArena && !lv.duel && !lv.outgoing) {
         const p = aimedPilot();
         if (p) liveActions.challenge(p.id);

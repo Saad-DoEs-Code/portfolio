@@ -145,11 +145,24 @@ seconds of immunity so the same world does not pull you straight back.
   are placed facing each other above the planets: first to 3 kills in 3 minutes, 40 credits for a win.
   The relay in `backend/live/` judges every hit from the positions it has seen, rewound by each
   shooter's lag, so a modified browser cannot deal damage. Duels are opt-in; nobody can be shot uninvited.
+  Wins against a ship from another network go on a small "Top duelists" board (by callsign).
+- **Quick messages**: keys 1 to 4 (or the Say buttons in the pilots panel) send Hello, Follow me, Nice
+  flying or Good game. "Follow me" points everyone else to you for ten seconds. A fixed list, so there is
+  no free text to moderate.
 - Progress (fragments, unlock, golden core, comet, score) is saved in the browser's local storage.
 
 ## How it is built
 
 - Planets, the sun and the nebula are procedural GLSL (simplex fbm). No textures are downloaded.
+- The sky follows real statistics: about 9,000 stars with the true brightness distribution and
+  black-body colours, crowding toward a Milky Way band with dark dust lanes. Stars sit at infinity and
+  do not twinkle (no air). The black hole bends that starry sky into arcs and a ring.
+- Lit by the sun alone: hard day and night sides, city lights at night, ocean glints, cloud shadows,
+  rings and planets shadowing each other, air that glows only where sunlight reaches it. The sun boils
+  (granulation, sunspot belts, limb darkening) with a corona and prominences, and a lens glare that
+  dims as worlds pass in front of it.
+- Free flight has gentle gravity (it fades out at each world's capture zone, so it never pulls you into
+  orbit by itself) and space dust that streaks past at speed.
 - The nebula is baked once into a cube map at startup and used as the scene background.
 - Audio is synthesised with the Web Audio API: ambient pad, engine hum, lasers, chimes. No audio files.
 - Integrated and mobile GPUs get the low preset automatically (pixel ratio 1, no bloom, fewer octaves).

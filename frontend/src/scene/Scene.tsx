@@ -12,8 +12,7 @@ import { TimeTrial } from './TimeTrial';
 import { Arena } from './arena/Arena';
 import { useArena, combat } from '@/store/arenaState';
 import { PhotoCapture } from './PhotoCapture';
-import { Nebula } from './Nebula';
-import { Starfield } from './Starfield';
+import { Sky } from './Sky';
 import { DeepSpace } from './DeepSpace';
 import { Sun } from './Sun';
 import { Orbits } from './Orbits';
@@ -23,6 +22,7 @@ import { Ship } from './Ship';
 import { CameraRig } from './CameraRig';
 import { Asteroids } from './Asteroids';
 import { LivePilots } from './LivePilots';
+import { SpaceDust } from './SpaceDust';
 import { on, forcedDpr } from '@/debug';
 
 /** Flips the store to 'ready' once the first frame has actually been drawn (shaders compiled). */
@@ -197,8 +197,7 @@ export function Scene() {
       >
         <PerformanceMonitor onDecline={onSlow} flipflops={1} />
         <Suspense fallback={null}>
-          {on('nebula') && <Nebula />}
-          {on('stars') && <Starfield />}
+          <Sky nebula={on('nebula')} stars={on('stars')} />
           {on('deepspace') && <DeepSpace />}
           {inArena ? (
             <Arena />
@@ -218,6 +217,7 @@ export function Scene() {
           <PhotoCapture />
           {on('ship') && <Ship />}
           {on('ship') && <WarpStreaks />}
+          {on('ship') && <SpaceDust />}
           <CameraRig />
           <Effects />
           <ReadySignal />

@@ -47,6 +47,7 @@ async def main() -> None:
             origins=origins(),
             trust_proxy=env_bool("TRUST_X_FORWARDED_FOR"),
             echo_file=Path(os.getenv("LIVE_ECHO_FILE", str(BASE / "cache" / "live-echoes.json"))),
+            ladder_file=Path(os.getenv("LIVE_LADDER_FILE", str(BASE / "cache" / "live-ladder.json"))),
         )
     )
     if sys.platform != "win32":

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { connection, duel, live, liveActions, now, pilotStatus, aimedPilot, useLive, DUEL_CREDITS } from '@/net/live';
+import { createPortal } from 'react-dom';
+import { connection, duel, live, liveActions, now, pilotStatus, aimedPilot, useLive, DUEL_CREDITS, EMOTES } from '@/net/live';
 import { useAppStore } from '@/store/useAppStore';
 import { paintById } from '@/store/progress';
 import { shipState } from '@/store/shipState';
@@ -63,6 +64,8 @@ function PilotsPanel() {
   const outgoing = useLive((s) => s.outgoing);
   const inDuel = useLive((s) => !!s.duel && !s.duel.result);
   const myName = useLive((s) => s.myName);
+  const ladder = useLive((s) => s.ladder);
+  const isTouch = useAppStore((s) => s.isTouch);
   const setEnabled = useLive((s) => s.setEnabled);
   const setShow = useLive((s) => s.setShowPanel);
   const [name, setName] = useState(myName);
@@ -131,6 +134,29 @@ function PilotsPanel() {
               })}
             </ul>
           )}
+          <div className="say" role="group" aria-label="Quick messages to everyone here">
+            <span className="label">Say{isTouch ? '' : ' (1–4)'}</span>
+            {EMOTES.map((text, i) => (
+              <button key={text} className="btn small" onClick={() => liveActions.emote(i)}>
+                {text}
+              </button>
+            ))}
+          </div>
+          {ladder.length > 0 && (
+            <div className="ladder">
+              <span className="label">Top duelists</span>
+              <ol>
+                {ladder.slice(0, 5).map((row) => (
+                  <li key={row.name}>
+                    <b>{row.name}</b>
+                    <span>
+                      {row.wins} {row.wins === 1 ? 'win' : 'wins'} · {row.kos} kills
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </>
       )}
       <label className="live-toggle">
@@ -138,7 +164,8 @@ function PilotsPanel() {
         Fly with other visitors
       </label>
       <p className="privacy-note">
-        Others see your ship, callsign and shots while you fly. Flight paths are kept without names, to replay as echoes.
+        Others see your ship, callsign, shots and quick messages while you fly. Duel wins are listed by callsign.
+        Flight paths are kept without names, to replay as echoes.
       </p>
     </div>
   );
@@ -288,6 +315,7 @@ function DuelHUD() {
         <h2>{title}</h2>
         <p className="score">{myKos} – {foeKos}</p>
         <p>{why}{won && myKos > 0 ? ` · +${DUEL_CREDITS} credits` : ''}</p>
+        {won && d.result.ranked && <p className="ranked">Counts on the duel leaderboard</p>}
       </div>
     );
   }
@@ -328,15 +356,84 @@ function DuelHUD() {
   );
 }
 
+/** Points to a pilot who said "Follow me", for a few seconds. */
+function FollowMarker() {
+  const el = useRef<HTMLDivElement>(null);
+  const roster = useLive((s) => s.roster);
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      const m = el.current;
+      const sc = live.beacon.screen;
+      if (m) {
+        if (!sc.distance) m.style.display = 'none';
+        else {
+          m.style.display = '';
+          const w = window.innerWidth / 2;
+          const h = window.innerHeight / 2;
+          let x = sc.x;
+          let y = sc.y;
+          if (!sc.onScreen) {
+            const a = Math.atan2(y, x || 1e-6);
+            x = Math.cos(a) * 0.9;
+            y = Math.sin(a) * 0.82;
+            m.style.setProperty('--angle', `${-a}rad`);
+          }
+          m.dataset.edge = sc.onScreen ? '0' : '1';
+          m.style.transform = `translate(${w + x * w}px, ${h - y * h}px)`;
+          const name = roster.find((r) => r.id === live.beacon.id)?.name ?? 'Pilot';
+          const label = m.lastElementChild as HTMLElement;
+          const text = `${name} · ${Math.round(sc.distance)} m`;
+          if (label.textContent !== text) label.textContent = text;
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [roster]);
+  return (
+    <div className="foe-marker follow-marker" ref={el} aria-hidden="true" style={{ display: 'none' }}>
+      <svg className="bracket" viewBox="0 0 36 36">
+        <path d="M2 11V2h9M25 2h9v9M34 25v9h-9M11 34H2v-9" />
+      </svg>
+      <svg className="arrow" viewBox="0 0 18 18">
+        <path d="M17 9 1 1l4 8-4 8z" />
+      </svg>
+      <span className="dist" />
+    </div>
+  );
+}
+
+/** My own quick message, shown briefly above the ship. */
+function MySay() {
+  const myId = useLive((s) => s.myId);
+  const say = useLive((s) => (s.myId ? s.emotes[s.myId] : undefined));
+  if (!myId || !say) return null;
+  return (
+    <div className="my-say" key={say.at} role="status">
+      <span>You:</span> {EMOTES[say.e]}
+    </div>
+  );
+}
+
 export function LiveOverlay() {
   const show = useLive((s) => s.showPanel);
   const photoMode = useAppStore((s) => s.photoMode);
   if (photoMode) return null;
   return (
     <>
-      {show && <PilotsPanel />}
-      <InviteCard />
+      {/* Above an open datapad, so the panel and a duel invite are never hidden behind it. */}
+      {createPortal(
+        <div className="live-layer">
+          {show && <PilotsPanel />}
+          <InviteCard />
+        </div>,
+        document.body,
+      )}
       <AimHint />
+      <FollowMarker />
+      <MySay />
       <DuelHUD />
     </>
   );

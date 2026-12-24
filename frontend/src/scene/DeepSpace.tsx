@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { motion } from '@/store/layoutState';
 import { noiseGLSL } from './shaders/noise';
 import { glowTexture } from './textures';
+import { skyState } from './Sky';
 
 /*
  * Deep space: landmarks far beyond the orbits, 700 to 1,000 units out, so they read as scenery
@@ -81,13 +82,22 @@ void main() {
     vec3 off = dir - c * dot(dir, c);
     float rs = r - EINSTEIN * EINSTEIN / max(r, 1e-3);
     vec3 src = normalize(c + off * (rs / max(r, 1e-3)));
-    col = textureCube(uBg, src).rgb * smoothstep(RH, RH * 2.4, r) * lens;
+    // A point lens also magnifies: images near the Einstein ring are brighter.
+    float er = EINSTEIN / max(r, 1e-3);
+    float mag = clamp(1.0 / abs(1.0 - er * er * er * er), 1.0, 6.0);
+    col = textureCube(uBg, src).rgb * mag * smoothstep(RH, RH * 2.4, r) * lens;
   }
 
-  // Back of the disk, bent up over the hole and under it: a halo that hugs the horizon.
-  float halo = exp(-pow((r - RH * 1.55) / (RH * 0.55), 2.0));
-  float haloSide = 0.75 + 0.25 * sign(uv.y);
-  col += diskColor(0.25) * halo * haloSide * 1.4 * (0.6 + 0.4 * swirl(uv * 1.4, r));
+  // The far half of the disk, its light bent up over the top of the hole and under the bottom:
+  // a broad arch above and a thin one below, both streaked along the flow.
+  float ang = atan(uv.y, uv.x);
+  float up = clamp(uv.y / max(r, 1e-3), -1.0, 1.0);
+  float outer = RH * (1.7 + 0.85 * max(up, 0.0) + 0.25 * max(-up, 0.0));
+  float arch = smoothstep(RH * 1.18, RH * 1.32, r) * (1.0 - smoothstep(outer, outer + RH * 0.35, r));
+  float flow = snoise(vec3(ang * 1.6 - uTime * 0.4, r * 46.0, 2.0)) * 0.5 + 0.5;
+  float archDoppler = 0.55 + 0.75 * smoothstep(0.9, -0.9, cos(ang));
+  float archT = clamp((r - RH * 1.2) / (outer - RH * 1.2), 0.0, 1.0);
+  col += diskColor(0.1 + archT * 0.6) * arch * archDoppler * (0.45 + 0.6 * flow) * (1.25 - archT) * 0.9;
 
   // Photon ring.
   col += vec3(1.0, 0.86, 0.66) * exp(-pow((r - RH * 1.07) / (RH * 0.08), 2.0)) * 2.4;
@@ -113,7 +123,7 @@ void main() {
   }
 
   // A faint warm glow out past the lens.
-  col += vec3(1.0, 0.5, 0.2) * exp(-r * 5.5) * 0.18 * (1.0 - horizon);
+  col += vec3(1.0, 0.5, 0.2) * exp(-r * 6.5) * 0.1 * (1.0 - horizon);
 
   float alpha = max(lens, horizon);
   gl_FragColor = vec4(col, alpha);
@@ -124,7 +134,6 @@ void main() {
 
 function BlackHole({ position, size }: { position: [number, number, number]; size: number }) {
   const quality = useAppStore((s) => s.quality);
-  const scene = useThree((s) => s.scene);
   const center = useMemo(() => new THREE.Vector3(...position), [position]);
   const material = useMemo(
     () =>
@@ -152,10 +161,9 @@ function BlackHole({ position, size }: { position: [number, number, number]; siz
   useFrame((_, dt) => {
     const u = material.uniforms;
     u.uDetail.value = quality === 'high' ? 1 : 0;
-    const bg = scene.background as THREE.CubeTexture | null;
-    const isCube = !!bg && (bg as THREE.CubeTexture).isCubeTexture;
-    u.uBg.value = isCube ? bg : null;
-    u.uHasBg.value = isCube ? 1 : 0;
+    // The sky with its stars in, so stars behind the hole are bent into arcs and a ring.
+    u.uBg.value = skyState.lensCube;
+    u.uHasBg.value = skyState.lensCube ? 1 : 0;
     if (!motion.reduced) u.uTime.value += Math.min(dt, 0.05);
   });
 

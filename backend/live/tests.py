@@ -91,6 +91,22 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         msg = await a.expect("repaint")
         self.assertEqual((msg["id"], msg["paint"]), (wb["id"], "gold"))
 
+    async def test_emotes_reach_others_and_are_rate_limited(self):
+        a, _ = await self.join("Alpha")
+        b, wb = await self.join("Bravo")
+        await a.expect("join")
+        await b.send(t="emote", e=1)
+        await b.send(t="emote", e=2)  # too soon after the first: dropped quietly
+        msg = await a.expect("emote")
+        self.assertEqual((msg["id"], msg["e"]), (wb["id"], 1))
+        with self.assertRaises(asyncio.TimeoutError):
+            await a.expect("emote", timeout=0.4)
+        for bad in (live.EMOTES, -1, "1", True):
+            c, _ = await self.join()
+            await c.send(t="emote", e=bad)
+            with self.assertRaises(ConnectionClosed):
+                await c.expect("never")
+
     async def test_bad_names_and_paints_fall_back(self):
         _, w = await self.join("<script>", paint="rainbow")
         self.assertTrue(w["name"].startswith("Pilot-"))
@@ -176,6 +192,9 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         end = await a.expect("duelEnd")
         self.assertEqual(end["winner"], wa["id"])
         self.assertEqual(end["reason"], "score")
+        # Both ships came from one address, so the win is not ranked.
+        self.assertFalse(end["ranked"])
+        self.assertEqual(self.live.ladder.top(), [])
         self.assertEqual((await b.expect("duelEnd"))["winner"], wa["id"])
 
     @mock.patch.multiple(live, COUNTDOWN=0.05, CHALLENGE_COOLDOWN=0.0)
@@ -269,3 +288,46 @@ class GeometryTests(unittest.TestCase):
         self.assertTrue(segment_hits((0, 0, 0), (0, 0, -10), (0.5, 0, -5), 1))
         self.assertFalse(segment_hits((0, 0, 0), (0, 0, -10), (3, 0, -5), 1))
         self.assertFalse(segment_hits((0, 0, 0), (0, 0, -10), (0, 0, -14), 1))
+
+
+class LadderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.file = Path(self.tmp.name) / "ladder.json"
+        self.live = LiveServer(origins=None, trust_proxy=False, echo_file=None, ladder_file=self.file)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def duel(self, a_ip="1.1.1.1", b_ip="2.2.2.2", a_kos=3, b_kos=1):
+        a = live.Pilot(ws=mock.MagicMock(), id="a", ip=a_ip, name="Alpha")
+        b = live.Pilot(ws=mock.MagicMock(), id="b", ip=b_ip, name="Bravo")
+        d = live.Duel(a=a, b=b, go_at=0, ends_at=1, kos={"a": a_kos, "b": b_kos})
+        a.duel = b.duel = d
+        self.live.duels.add(d)
+        return a, b, d
+
+    @mock.patch.object(live.Pilot, "send")
+    def test_earned_wins_are_ranked_and_saved(self, send):
+        a, b, d = self.duel()
+        self.live.end_duel(d, winner=a, reason="score")
+        self.assertTrue(send.call_args_list[0].args[0]["ranked"])
+        self.assertEqual(self.live.ladder.top(), [{"name": "Alpha", "wins": 1, "losses": 0, "kos": 3}])
+        self.live.ladder.save()
+        again = live.Ladder(self.file)
+        self.assertEqual(again.rows["bravo"], {"name": "Bravo", "wins": 0, "losses": 1, "kos": 1})
+
+    @mock.patch.object(live.Pilot, "send")
+    def test_unearned_or_same_address_wins_do_not_count(self, send):
+        a, b, d = self.duel(a_ip="9.9.9.9", b_ip="9.9.9.9")
+        self.live.end_duel(d, winner=a, reason="score")
+        a, b, d = self.duel(a_kos=0, b_kos=0)
+        self.live.end_duel(d, winner=a, reason="forfeit")
+        self.assertEqual(self.live.ladder.top(), [])
+        self.assertFalse(any(c.args[0].get("ranked") for c in send.call_args_list))
+
+    def test_bad_file_is_ignored(self):
+        self.file.write_text('[{"name": "<b>", "wins": 5}, "junk", {"name": "Okay pilot", "wins": "x"}, {"name": "Good one", "wins": 2}]')
+        self.assertEqual([r["name"] for r in live.Ladder(self.file).top()], ["Good one"])
+        self.file.write_text("not json")
+        self.assertEqual(live.Ladder(self.file).top(), [])

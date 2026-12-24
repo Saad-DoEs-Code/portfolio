@@ -79,6 +79,8 @@ export function Planet({ world }: { world: World }) {
           uKind: { value: KIND_INDEX[world.kind] },
           uOctaves: { value: 5 },
           uHover: { value: 0 },
+          uRingInner: { value: world.rings?.inner ?? 0 },
+          uRingOuter: { value: world.rings?.outer ?? 0 },
         },
       }),
     [world],
@@ -96,7 +98,7 @@ export function Planet({ world }: { world: World }) {
         uniforms: {
           uColor: { value: new THREE.Color(world.colors.atmosphere) },
           uPower: { value: world.kind === 'gas' ? 3.2 : 4.0 },
-          uIntensity: { value: world.kind === 'gas' ? 1.6 : 1.3 },
+          uIntensity: { value: world.kind === 'gas' ? 1.25 : 1.3 },
         },
       }),
     [world],
@@ -116,6 +118,7 @@ export function Planet({ world }: { world: World }) {
               uOuter: { value: world.rings.outer },
               uColor: { value: new THREE.Color(world.rings.color) },
               uSeed: { value: world.seed },
+              uPlanetRadius: { value: world.radius },
             },
           })
         : null,
