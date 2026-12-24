@@ -21,11 +21,16 @@ fix_perms() {
 }
 as_app() { runuser -u "$APP_USER" -- env HOME="$APP_DIR" bash -c "umask 007; cd '$APP_DIR' && $1"; }
 
-echo "==> Backing up before the update"
-bash "$APP_DIR/deploy/backup.sh"
+if [[ "${1:-}" != "--after-pull" ]]; then
+  echo "==> Backing up before the update"
+  bash "$APP_DIR/deploy/backup.sh"
 
-echo "==> Pulling"
-as_app "git pull --ff-only"
+  echo "==> Pulling"
+  as_app "git pull --ff-only"
+  # Bash had already read this script before the pull. Start again so the steps that run are
+  # the ones that were just pulled, not the old ones.
+  exec bash "$APP_DIR/deploy/update.sh" --after-pull
+fi
 
 echo "==> Back end"
 as_app "backend/.venv/bin/pip install --quiet -r backend/requirements.txt -c backend/constraints.txt"
