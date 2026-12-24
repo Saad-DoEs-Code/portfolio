@@ -195,11 +195,11 @@ export function Readouts({ snap }: { snap: Snap }) {
       </div>
       <div className="ro" data-k="dest">
         <span>dest</span>
-        <b>{dest ? dest.name : '—'}</b>
+        <b>{dest ? dest.name : 'none'}</b>
       </div>
       <div className="ro" data-k="range">
         <span>range</span>
-        <b>{dest ? `${Math.max(0, Math.round(dest.dist))} km` : '—'}</b>
+        <b>{dest ? `${Math.max(0, Math.round(dest.dist))} km` : 'none'}</b>
       </div>
       <div className="ro" data-k="score">
         <span>score</span>
@@ -215,7 +215,7 @@ export function Readouts({ snap }: { snap: Snap }) {
       </div>
       <div className="ro" data-k="comet">
         <span>comet</span>
-        <b className={cometCaught ? 'accent' : ''}>{cometCaught ? 'caught' : snap.comet ? `${Math.round(snap.comet.dist)} km` : '—'}</b>
+        <b className={cometCaught ? 'accent' : ''}>{cometCaught ? 'caught' : snap.comet ? `${Math.round(snap.comet.dist)} km` : 'none'}</b>
       </div>
     </div>
   );
@@ -230,7 +230,7 @@ export function WarpIndicator({ snap, isTouch }: { snap: Snap; isTouch: boolean 
   const filled = Math.round(snap.warpCharge * blocks);
   return (
     <div className={`warp-hint ${snap.warpCharge > 0 ? 'charging' : ''}`}>
-      <span className="label">{snap.warpCharge > 0 ? 'charging warp' : isTouch ? 'hold warp' : 'hold shift'} · {name}</span>
+      <span className="label">{snap.warpCharge > 0 ? 'charging warp' : isTouch ? 'hold warp' : 'hold shift'}, {name}</span>
       <span className="bar">
         {Array.from({ length: blocks }, (_, i) => (
           <i key={i} className={i < filled ? 'on' : ''} />

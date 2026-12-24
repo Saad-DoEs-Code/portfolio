@@ -194,7 +194,7 @@ function startWave(n: number) {
   }
   combat.queue.sort((a, b) => a.at - b.at);
   const boss = spec.groups.some((g) => g.type === 'boss');
-  say(boss ? `Wave ${n} · boss incoming` : `Wave ${n}`, 2.4, true);
+  say(boss ? `Wave ${n}, boss incoming` : `Wave ${n}`, 2.4, true);
   audio.playDock(boss ? 196 : 329.63);
 }
 
@@ -294,7 +294,7 @@ export function Arena() {
             if (survival) combat.hull = Math.min(combat.maxHull, combat.hull + 20);
             combat.waveState = 'break';
             combat.breakUntil = t + 4;
-            say(`Wave ${combat.wave} cleared · +${bonus}${survival ? ' · hull patched' : ''}`, 2.6, true);
+            say(`Wave ${combat.wave} cleared, +${bonus}${survival ? ', hull patched' : ''}`, 2.6, true);
             audio.playArtifact();
           }
         }
@@ -332,7 +332,7 @@ export function Arena() {
         if (vn > 0) shipVel.addScaledVector(out, -1.6 * vn);
         if (t - lastWarn.current > 3) {
           lastWarn.current = t;
-          say('Turn back · edge of the combat zone', 2);
+          say('Turn back, you are at the edge of the combat zone', 2);
         }
       }
     }

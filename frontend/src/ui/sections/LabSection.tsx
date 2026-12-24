@@ -22,16 +22,15 @@ export function LabSection() {
       {source === 'static' && (
         <p className="offline-note">The demo server is offline right now. You can read about each demo, but they won't run.</p>
       )}
-      {demos.map((d, i) => (
+      {demos.map((d) => (
         <article key={d.id} className={`demo ${openId === d.id ? 'open' : ''}`}>
           <button className="demo-head" onClick={() => setOpenId(openId === d.id ? null : d.id)} aria-expanded={openId === d.id}>
             <div className="meta">
-              <span>{String(i + 1).padStart(2, '0')}</span>
               <span>{d.kind === 'chat' ? 'llm chat' : d.kind === 'scraper' ? 'scraper' : 'hosted app'}</span>
               {d.provider && d.provider !== 'mock' && <span>{d.provider === 'anthropic' ? 'claude' : d.provider}</span>}
               {d.model && d.provider !== 'mock' && <span>{d.model}</span>}
             </div>
-            <h4>{d.title}</h4>
+            <h3>{d.title}</h3>
             <p>{d.tagline}</p>
           </button>
           {openId === d.id && (
@@ -221,7 +220,7 @@ function ScraperDemo({ demo, disabled }: { demo: Demo; disabled: boolean }) {
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder={disabled ? 'Demo server offline' : 'https://example.com'}
+          placeholder={disabled ? 'Demo server offline' : 'Address of a public web page'}
           inputMode="url"
           disabled={disabled}
         />

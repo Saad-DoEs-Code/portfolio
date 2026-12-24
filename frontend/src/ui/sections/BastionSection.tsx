@@ -22,7 +22,7 @@ function Hangar() {
   return (
     <article className="mission hangar">
       <div className="meta">
-        <span>Hangar · upgrades carry into every mission</span>
+        <span>Hangar: upgrades carry into every mission</span>
         <span className="credits">{credits.toLocaleString()} cr</span>
       </div>
       <ul className="upgrades">
@@ -36,7 +36,7 @@ function Hangar() {
                 <b>{u.name}</b>
                 <span>{u.effect} per level</span>
               </div>
-              <span className="pips" aria-label={`Level ${lvl} of ${MAX_LEVEL}`}>
+              <span className="pips" role="img" aria-label={`Level ${lvl} of ${MAX_LEVEL}`}>
                 {Array.from({ length: MAX_LEVEL }, (_, i) => (
                   <i key={i} className={i < lvl ? 'on' : ''} />
                 ))}
@@ -90,9 +90,9 @@ export function BastionSection() {
                 </span>
               )}
             </div>
-            <h4>
+            <h3>
               {m.title} <Stars n={stars} />
-            </h4>
+            </h3>
             <p>{m.brief}</p>
             <ol className="objectives">
               {m.objectives.map((o, i) => (
@@ -110,8 +110,8 @@ export function BastionSection() {
             </div>
             <div className="controls">
               {isTouch
-                ? 'Stick to fly · second finger to aim · hold Fire. Shots bend slightly toward targets near your nose.'
-                : 'W/S thrust · A/D turn · ↑/↓ climb · drag to aim · Space to fire · Shift to boost. Shielded enemies only take hits from behind.'}
+                ? 'Stick to fly, second finger to aim, hold Fire. Shots bend slightly toward targets near your nose.'
+                : 'W and S to thrust, A and D to turn, arrow keys to climb, drag to aim, Space to fire and Shift to boost. Shielded enemies only take hits from behind.'}
             </div>
             <div className="difficulty" role="radiogroup" aria-label="Difficulty">
               {DIFFICULTY_ORDER.map((d) => {
@@ -149,7 +149,7 @@ export function BastionSection() {
               </button>
             </div>
             <details className="lb-details">
-              <summary>Top pilots · {DIFFICULTIES[difficulty].label}</summary>
+              <summary>Top pilots on {DIFFICULTIES[difficulty].label}</summary>
               <LeaderboardList mission={m.id} difficulty={difficulty} />
             </details>
           </article>
@@ -158,10 +158,10 @@ export function BastionSection() {
 
       <article className="mission minor">
         <div className="meta">
-          <span>Time trial · in the system</span>
+          <span>Time trial in the system</span>
           {trialBest !== null && <span style={{ color: 'var(--accent)' }}>best {formatTime(trialBest)}</span>}
         </div>
-        <h4>Ring trial</h4>
+        <h3>Ring trial</h3>
         <p>Undock and fly through the gold gate just ahead of the launch point, then follow the rings over the sun and back. A ghost of your best lap races you.</p>
       </article>
     </div>

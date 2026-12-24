@@ -43,7 +43,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'hold-the-line',
     title: 'Hold the Line',
-    kind: 'Wave defence · 5 waves · boss',
+    kind: 'Wave defence, 5 waves and a boss',
     mode: 'defend',
     enemies: ['swarmer', 'gunner', 'shielded', 'bomber', 'boss'],
     brief:
@@ -73,7 +73,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'survival',
     title: 'Endless Survival',
-    kind: 'Score attack · endless waves · leaderboard',
+    kind: 'Endless waves with a global leaderboard',
     mode: 'survival',
     enemies: ['swarmer', 'gunner', 'bomber', 'shielded', 'boss'],
     brief:

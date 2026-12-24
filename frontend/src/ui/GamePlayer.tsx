@@ -16,7 +16,7 @@ export function GamePlayer() {
         <div className="bar">
           <div>
             <span className="title">{activeEmbed.title}</span>
-            <span className="tag">live demo · hosted app</span>
+            <span className="tag">Live demo, hosted app</span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <a className="btn small" href={activeEmbed.url} target="_blank" rel="noreferrer">
@@ -42,7 +42,7 @@ export function GamePlayer() {
           <span className="title">{game.title}</span>
           <span className="tag">
             {game.engine}
-            {game.controls ? ` · ${game.controls}` : ''}
+            {game.controls ? `. ${game.controls}` : ''}
           </span>
         </div>
         <button className="btn small" onClick={() => setActiveGame(null)}>

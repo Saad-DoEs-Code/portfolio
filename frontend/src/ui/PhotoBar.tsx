@@ -53,7 +53,7 @@ export function PhotoBar() {
     <>
       {flash > 0 && <div className="photo-flash" key={flash} />}
       <div className="photo-bar">
-        <span className="photo-hint">{isTouch ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · scroll to zoom · P to exit'}</span>
+        <span className="photo-hint">{isTouch ? 'Drag to orbit, pinch to zoom' : 'Drag to orbit, scroll to zoom · P to exit'}</span>
         <div className="photo-actions">
           <button className="btn primary" onClick={save} disabled={busy}>
             {busy ? 'Saving' : 'Save picture'}

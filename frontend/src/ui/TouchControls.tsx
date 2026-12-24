@@ -132,9 +132,9 @@ export function TouchControls({ canWarp, showHint = true }: { canWarp: boolean; 
     <div className="touch-controls">
       <Joystick onFirstUse={dismissHint} />
       {hint && showHint && (
-        <div className="touch-hint" onClick={dismissHint}>
-          <b>Stick</b> to fly · <b>second finger</b> anywhere to look · <b>tap a world</b> for autopilot
-        </div>
+        <button type="button" className="touch-hint" onClick={dismissHint} aria-label="Dismiss the touch controls tip">
+          <b>Stick</b> to fly, <b>second finger</b> anywhere to look, <b>tap a world</b> for autopilot
+        </button>
       )}
       <div className="touch-buttons">
         {canWarp && <HoldButton className="warp" label="warp" onChange={(d) => (input.warp = d)} />}

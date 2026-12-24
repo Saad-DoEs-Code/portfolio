@@ -6,7 +6,7 @@ export function SkillsSection() {
     <div className="skills">
       {skills.map((g) => (
         <section key={g.group}>
-          <h3>{g.group}</h3>
+          <h3 className="sub">{g.group}</h3>
           <dl>
             {g.items.map((s) => (
               <div key={s.name} style={{ display: 'contents' }}>

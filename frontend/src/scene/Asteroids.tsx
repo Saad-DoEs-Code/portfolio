@@ -253,7 +253,7 @@ export function Asteroids() {
             lasers.life[i] = 0;
             store.foundArtifact();
             store.addScore(250);
-            store.notify('Golden core recovered · +250');
+            store.notify('Golden core recovered, +250');
             boom(tmp, '#ffd166', 4);
             audio.playArtifact();
             continue;
@@ -319,7 +319,7 @@ export function Asteroids() {
         const after = useAppStore.getState();
         audio.playPickup(after.fragments);
         if (after.unlocked && !before.unlocked) {
-          after.notify('Vault located · a new world is on your map');
+          after.notify('Vault located. A new world is on your map');
           audio.playArtifact();
         } else {
           after.notify(`Ore fragment ${after.fragments}/${useContent.getState().site.fragmentsToUnlock}`);

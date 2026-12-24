@@ -136,7 +136,7 @@ export function TimeTrial() {
           samples.current = [];
           nextSample.current = 0;
           record(true);
-          s.notify('Ring trial · go');
+          s.notify('Ring trial: go');
           audio.playBlip();
         }
       } else {
@@ -156,7 +156,7 @@ export function TimeTrial() {
               audio.playDock();
             }
             const best = useAppStore.getState().trialBest ?? time;
-            stop(isBest ? `Lap ${formatTime(time)} · new best` : `Lap ${formatTime(time)} · best ${formatTime(best)}`);
+            stop(isBest ? `Lap ${formatTime(time)}, new best` : `Lap ${formatTime(time)}, best ${formatTime(best)}`);
           } else {
             audio.playPickup(trialState.next);
             trialState.next = (trialState.next + 1) % rings.length;

@@ -51,7 +51,7 @@ function mergeWorlds(base: World[], overrides: WorldText[] | null): World[] {
 }
 
 function applyDocumentMeta(profile: Profile, site: SiteText) {
-  document.title = `${profile.name} · ${profile.title.split('·')[0].trim() || 'Portfolio'}`;
+  document.title = `${profile.name}, ${profile.title.split(/·| and /)[0].trim() || 'portfolio'}`;
   if (site.metaDescription) {
     document.querySelector('meta[name="description"]')?.setAttribute('content', site.metaDescription);
   }

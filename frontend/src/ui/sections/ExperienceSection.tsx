@@ -22,7 +22,7 @@ export function ExperienceSection() {
           <li key={x.id} className={x.kind}>
             <div className="period">{x.period}</div>
             <div>
-              <h4>{x.role}</h4>
+              <h3>{x.role}</h3>
               <div className="org">{x.org}</div>
               <p>{x.summary}</p>
               {x.bullets && (
@@ -37,7 +37,7 @@ export function ExperienceSection() {
         ))}
       </ul>
 
-      <h3>{site.contactHeading}</h3>
+      <h3 className="sub">{site.contactHeading}</h3>
       <form className="form" onSubmit={submit}>
         <label>
           Name
@@ -59,7 +59,7 @@ export function ExperienceSection() {
         </div>
       </form>
 
-      <h3>{site.contactElsewhereHeading}</h3>
+      <h3 className="sub">{site.contactElsewhereHeading}</h3>
       <div className="link-row">
         {profile.socials.map((s) => (
           <a key={s.label} className="btn small" href={s.url} target="_blank" rel="noreferrer">

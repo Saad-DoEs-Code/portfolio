@@ -78,7 +78,7 @@ export async function postStream(path: string, body: unknown, handlers: StreamHa
     signal,
   });
   if (!res.ok || !res.body) {
-    let message = `Request failed (${res.status}).`;
+    let message = `The demo server answered with an error (${res.status}). Try again in a minute.`;
     try {
       const data = await res.json();
       if (data?.error) message = data.error;

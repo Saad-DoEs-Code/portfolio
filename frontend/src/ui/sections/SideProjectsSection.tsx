@@ -14,10 +14,9 @@ export function SideProjectsSection() {
   return (
     <div>
       {site.vaultIntro && <p className="muted">{site.vaultIntro}</p>}
-      {sideProjects.map((p, i) => (
+      {sideProjects.map((p) => (
         <article key={p.id} className="project">
           <div className="meta">
-            <span>{String(i + 1).padStart(2, '0')}</span>
             <span>{p.when}</span>
             <span style={{ color: p.status === 'shipped' ? 'var(--accent)' : undefined }}>{STATUS[p.status]}</span>
           </div>

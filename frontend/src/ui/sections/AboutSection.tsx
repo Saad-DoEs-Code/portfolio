@@ -10,7 +10,8 @@ export function AboutSection() {
         <div className="lines">
           <span className="name">{profile.name}</span>
           <span className="meta">{profile.title}</span>
-          <span className="meta">{[profile.location, profile.handle].filter(Boolean).join(' · ')}</span>
+          <span className="meta">{profile.location}</span>
+          {profile.handle && <span className="meta">{profile.handle}</span>}
         </div>
       </div>
       <p className="lede">{profile.tagline}</p>
@@ -18,7 +19,7 @@ export function AboutSection() {
         <p key={i} className="muted">{p}</p>
       ))}
 
-      <h3>{site.aboutLinksHeading}</h3>
+      <h3 className="sub">{site.aboutLinksHeading}</h3>
       <div className="link-row">
         {profile.socials.map((s) => (
           <a key={s.label} className="btn small" href={s.url} target="_blank" rel="noreferrer">
@@ -34,7 +35,7 @@ export function AboutSection() {
 
       {profile.funFacts.length > 0 && (
         <>
-          <h3>{site.aboutExtraHeading}</h3>
+          <h3 className="sub">{site.aboutExtraHeading}</h3>
           <ul className="plain-list">
             {profile.funFacts.map((f) => (
               <li key={f}>{f}</li>

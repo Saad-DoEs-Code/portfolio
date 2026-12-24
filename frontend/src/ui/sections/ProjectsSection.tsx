@@ -20,17 +20,16 @@ export function ProjectsSection() {
           </button>
         ))}
       </div>
-      {list.map((p, i) => (
+      {list.map((p) => (
         <article key={p.id} className="project">
           <div className="meta">
-            <span>{String(i + 1).padStart(2, '0')}</span>
             <span>{p.year}</span>
             <span>{p.engine}</span>
             {p.featured && <span style={{ color: 'var(--accent)' }}>Featured</span>}
           </div>
-          <h4>{p.title}</h4>
+          <h3>{p.title}</h3>
           <div className="role">{p.role}</div>
-          {p.image && <img src={p.image} alt="" loading="lazy" />}
+          {p.image && <img src={p.image} alt={`Screenshot of ${p.title}`} loading="lazy" />}
           <p>{p.summary}</p>
           <ul>
             {p.highlights.map((h) => (

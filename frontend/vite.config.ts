@@ -21,6 +21,18 @@ export default defineConfig({
   },
   build: {
     target: 'es2020',
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        // Libraries change far less often than the site, so they get their own long-cached files.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (/[\\/]three[\\/]/.test(id)) return 'three';
+          if (/postprocessing/.test(id)) return 'postfx';
+          if (/@react-three|three-stdlib|troika|maath|zustand/.test(id)) return 'r3f';
+          return 'vendor';
+        },
+      },
+    },
   },
 });

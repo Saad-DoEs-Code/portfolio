@@ -27,8 +27,8 @@ export function ArcadeSection() {
             {g.genre && <span>{g.genre}</span>}
             {g.playUrl && <span style={{ color: 'var(--accent)' }}>playable</span>}
           </div>
-          <h4>{g.title}</h4>
-          {g.cover && <img src={g.cover} alt="" loading="lazy" />}
+          <h3>{g.title}</h3>
+          {g.cover && <img src={g.cover} alt={`Screenshot from ${g.title}`} loading="lazy" />}
           <p>{g.blurb}</p>
           {g.controls && <div className="controls">{g.controls}</div>}
           <div className="actions">

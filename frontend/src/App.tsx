@@ -53,7 +53,7 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
     document.body.dataset.photo = photoMode ? 'on' : 'off';
   }, [photoMode]);
   return (
-    <>
+    <main>
       <SceneBoundary onFail={onFail}>
         <Scene />
       </SceneBoundary>
@@ -63,15 +63,15 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
       <ArenaFade />
       <GamePlayer />
       <LaunchScreen />
-    </>
+    </main>
   );
 }
 
 function ClassicApp({ reason }: { reason: string }) {
   return (
-    <>
+    <main>
       <ClassicView reason={reason} />
       <GamePlayer />
-    </>
+    </main>
   );
 }

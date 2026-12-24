@@ -141,7 +141,6 @@ export function SectionPanel() {
   const nearest = (h: number): Snap =>
     ORDER.reduce((best, s) => (Math.abs(heights[s] - h) < Math.abs(heights[best] - h) ? s : best), 'half' as Snap);
 
-  const index = visible.indexOf(world) + 1;
   const body = {
     about: <AboutSection />,
     projects: <ProjectsSection />,
@@ -157,7 +156,7 @@ export function SectionPanel() {
 
   return (
     <div className={`panel-backdrop ${mode}`}>
-      <aside
+      <section
         ref={panelRef}
         className={`panel ${mode === 'sheet' ? `sheet snap-${snap}` : 'side'}`}
         style={sheetStyle}
@@ -183,21 +182,18 @@ export function SectionPanel() {
             </button>
           )}
           <div className="row">
-            <span className="eyebrow">Datapad · docked at {dockedWorld.name}</span>
+            <span className="eyebrow">
+              Docked at {dockedWorld.name}
+              {world.id !== dockedWorld.id && <span style={{ color: 'var(--accent)' }}>, reading {world.name} remotely</span>}
+            </span>
             <button className="btn small" onClick={close} title="Undock (Esc)">
               Undock
             </button>
           </div>
           <h2>{world.label}</h2>
           <p>{world.tagline}</p>
-          <div className="meta">
-            <span>sec <b>{String(index).padStart(2, '0')}/{String(visible.length).padStart(2, '0')}</b></span>
-            <span>body <b>{world.name}</b></span>
-            <span>orbit <b>{world.orbitRadius}</b></span>
-            {world.id !== dockedWorld.id && <span style={{ color: 'var(--accent)' }}>remote link</span>}
-          </div>
           <div className="tabs" role="tablist">
-            {visible.map((w, i) => (
+            {visible.map((w) => (
               <button
                 key={w.id}
                 role="tab"
@@ -209,7 +205,6 @@ export function SectionPanel() {
                   if (mode === 'sheet' && snap === 'peek') setSnap('half');
                 }}
               >
-                <span className="n">0{i + 1}</span>
                 {w.label.split(' & ')[0]}
               </button>
             ))}
@@ -218,7 +213,7 @@ export function SectionPanel() {
         <div className="panel-body" key={world.id}>
           {body}
         </div>
-      </aside>
+      </section>
     </div>
   );
 }

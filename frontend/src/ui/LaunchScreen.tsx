@@ -87,21 +87,18 @@ export function LaunchScreen() {
       <ul className="menu-list">
         <li>
           <button onClick={launch} disabled={!ready} autoFocus>
-            <span className="k">01</span>
             {ready ? 'Launch' : 'Preparing'}
             {ready && !isTouch && <span className="v">enter</span>}
           </button>
         </li>
         <li>
-          <button onClick={() => setShowControls((v) => !v)}>
-            <span className="k">02</span>
+          <button className="secondary" onClick={() => setShowControls((v) => !v)}>
             Controls
             <span className="v">{showControls ? 'hide' : 'show'}</span>
           </button>
         </li>
         <li>
-          <button onClick={() => setSound((v) => !v)}>
-            <span className="k">03</span>
+          <button className="secondary" onClick={() => setSound((v) => !v)}>
             Sound
             <span className="v">{sound ? 'on' : 'off'}</span>
           </button>
@@ -109,11 +106,10 @@ export function LaunchScreen() {
       </ul>
 
       <div className="menu-foot">
-        <span>{ready ? 'all systems go' : `${STEPS[step]}…`}</span>
+        <span>{ready ? 'Ready' : `${STEPS[step]}…`}</span>
         <span className="bar">
-          <i style={{ width: `${progress}%` }} />
+          <i style={{ transform: `scaleX(${progress / 100})` }} />
         </span>
-        <span>build 0.1</span>
       </div>
     </div>
   );

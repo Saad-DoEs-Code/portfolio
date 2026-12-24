@@ -38,7 +38,7 @@ function Bar({ label, value, max, tone }: { label: string; value: number; max: n
     <div className={`bar ${tone} ${pct < 30 ? 'low' : ''}`}>
       <span className="bar-label">{label}</span>
       <span className="bar-track">
-        <i style={{ width: `${pct}%` }} />
+        <i style={{ transform: `scaleX(${pct / 100})` }} />
       </span>
       <b>{Math.ceil(value)}</b>
     </div>
@@ -71,7 +71,7 @@ export function ArenaHUD() {
         <div className="arena-title">
           <span className="name">{mission.title}</span>
           <span className="role">
-            {DIFFICULTIES[combat.difficulty].label} · {c.wave ? (c.survival ? `wave ${c.wave}` : `wave ${c.wave}/${c.total}`) : 'get ready'} · {`${c.left} hostile${c.left === 1 ? '' : 's'}`}
+            {DIFFICULTIES[combat.difficulty].label}, {c.wave ? (c.survival ? `wave ${c.wave}` : `wave ${c.wave} of ${c.total}`) : 'get ready'}, {`${c.left} hostile${c.left === 1 ? '' : 's'}`}
           </span>
         </div>
         <div className="arena-score">
@@ -83,7 +83,7 @@ export function ArenaHUD() {
             {muted ? 'OFF' : 'SND'}
           </button>
           <button className="btn small" onClick={leave} title="Leave the mission (Esc)">
-            {isTouch ? 'Leave' : 'Leave · Esc'}
+            {isTouch ? 'Leave' : 'Leave (Esc)'}
           </button>
         </div>
       </div>
@@ -92,7 +92,7 @@ export function ArenaHUD() {
         <div className="boss-bar">
           <span>The Warden</span>
           <span className="bar-track">
-            <i style={{ width: `${(c.bossHp / c.bossMax) * 100}%` }} />
+            <i style={{ transform: `scaleX(${c.bossHp / c.bossMax})` }} />
           </span>
         </div>
       )}
@@ -119,7 +119,7 @@ export function ArenaHUD() {
       {over && result && (
         <div className="arena-results" role="dialog" aria-label="Mission results">
           <span className="eyebrow">
-            {mission.title} · {DIFFICULTIES[result.difficulty].label}
+            {mission.title}, {DIFFICULTIES[result.difficulty].label}
           </span>
           <h2>{result.mode === 'survival' ? `Survived ${result.cleared} wave${result.cleared === 1 ? '' : 's'}` : result.won ? 'Mission complete' : 'Mission failed'}</h2>
           <Stars n={result.stars} />
@@ -134,7 +134,7 @@ export function ArenaHUD() {
                 <td>Reached</td>
                 <td>
                   wave {result.wave}
-                  {result.mode === 'survival' ? '' : `/${c.total}`} · {result.kills} kills · {formatTime(result.seconds)}
+                  {result.mode === 'survival' ? '' : ` of ${c.total}`}, {result.kills} kills, {formatTime(result.seconds)}
                 </td>
               </tr>
               <tr className="earned"><td>Credits</td><td>+{result.credits.toLocaleString()} cr</td></tr>

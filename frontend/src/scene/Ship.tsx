@@ -205,7 +205,7 @@ export function Ship() {
     if (pos.distanceTo(cometState.position) < comet.catchRadius) {
       s.catchComet();
       s.addScore(100);
-      s.notify(`${useContent.getState().site.cometName} caught · +100`);
+      s.notify(`${useContent.getState().site.cometName} caught, +100`);
       audio.playArtifact();
     }
   };

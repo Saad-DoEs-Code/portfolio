@@ -78,15 +78,15 @@ export function HUD() {
     ? 'warp jump'
     : dockedWorld
       ? phase === 'orbiting'
-        ? `entering orbit · ${dockedWorld.name}`
-        : `docked · ${dockedWorld.name}`
+        ? `Entering orbit at ${dockedWorld.name}`
+        : `Docked at ${dockedWorld.name}`
       : targetWorld
-        ? `autopilot · ${targetWorld.name}`
+        ? `Autopilot to ${targetWorld.name}`
         : trialState.running
-          ? `ring trial · ring ${trialState.next === 0 ? RING_COUNT : trialState.next}/${RING_COUNT}`
+          ? `Ring trial: ring ${trialState.next === 0 ? RING_COUNT : trialState.next} of ${RING_COUNT}`
           : isTouch
-          ? 'manual · stick to fly, tap a world'
-          : 'manual · H for controls';
+          ? 'Manual flight. Use the stick, or tap a world'
+          : 'Manual flight. Press H for controls';
 
   const go = (id: SectionId) => {
     if (docked === id) {
@@ -109,7 +109,7 @@ export function HUD() {
           <WarpIndicator snap={snap} isTouch={isTouch} />
         </div>
         <div className="hud-actions">
-          <button className="btn icon log-btn" title={`Ship's log (L) · ${badgeCount}/${BADGES.length} badges`} onClick={() => setShowLog(!showLog)} aria-label="Ship's log">
+          <button className="btn icon log-btn" title={`Ship's log (L), ${badgeCount} of ${BADGES.length} badges`} onClick={() => setShowLog(!showLog)} aria-label="Ship's log">
             LOG
             <span className="log-count">{badgeCount}</span>
           </button>
@@ -135,7 +135,7 @@ export function HUD() {
           <b>{formatTime(trialState.elapsed)}</b>
           <span>
             ring {trialState.next === 0 ? RING_COUNT : trialState.next}/{RING_COUNT}
-            {trialBest !== null && ` · best ${formatTime(trialBest)}`}
+            {trialBest !== null && `, best ${formatTime(trialBest)}`}
           </span>
           <button
             className="trial-quit"
@@ -145,7 +145,7 @@ export function HUD() {
               useAppStore.getState().notify('Ring trial cancelled');
             }}
           >
-            {isTouch ? 'Quit' : 'Quit · Esc'}
+            {isTouch ? 'Quit' : 'Quit (Esc)'}
           </button>
         </div>
       )}
@@ -167,7 +167,7 @@ export function HUD() {
       )}
 
       <nav className="nav" aria-label="Destinations">
-        {visible.map((w, i) => (
+        {visible.map((w) => (
           <button
             key={w.id}
             className={`${target === w.id ? 'active' : ''} ${docked === w.id ? 'docked' : ''} ${hovered === w.id ? 'hovered' : ''} ${w.hidden ? 'secret' : ''}`}
@@ -176,7 +176,6 @@ export function HUD() {
             onMouseEnter={() => setHovered(w.id)}
             onMouseLeave={() => setHovered(null)}
           >
-            <span className="idx">0{i + 1}</span>
             <b>{w.label}</b>
             <span>{docked === w.id ? (phase === 'orbiting' ? 'in orbit' : 'docked') : target === w.id ? 'en route' : w.name}</span>
           </button>

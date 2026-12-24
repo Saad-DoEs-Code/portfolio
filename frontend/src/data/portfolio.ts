@@ -182,14 +182,14 @@ export const siteText: SiteText = {
 export const profile: Profile = {
   name: 'Saad',
   handle: '@saad.does.code',
-  title: 'Python Automation Engineer · Software Developer',
+  title: 'Python automation engineer and software developer',
   tagline: 'I build systems that run on their own.',
   bio: [
     'I build software that keeps working when nobody is watching: scrapers and data pipelines that run on a schedule, recover from failures and deliver clean data, and web platforms that businesses run on every day.',
     'Since 2024 I have freelanced for US clients, mostly in real estate, turning manual copy-paste work across government portals into unattended pipelines on Linux servers. I also built and run the website of a medical-supplies distributor in Multan.',
     'Games are where I started. I interned in game development at KICS, UET Lahore, and I still prototype in Unity, which is why this site is a small solar system. I studied Computer Science at UET Lahore and I am now doing an MS in Computer Science.',
   ],
-  location: 'Multan, Pakistan · remote',
+  location: 'Multan, Pakistan, working remotely',
   email: 'saad.does.code@gmail.com',
   socials: [
     { label: 'GitHub', url: 'https://github.com/Saad-DoEs-Code', icon: 'github' },
@@ -373,7 +373,7 @@ export const projects: Project[] = [
     id: 'property-violation-pipeline',
     title: 'Automated Property Violation Pipeline',
     engine: 'Python',
-    role: 'Sole developer · scraping, back end, deployment',
+    role: 'Sole developer: scraping, back end and deployment',
     year: '2024 – now',
     summary:
       'Every week, new code-violation cases from a US city’s permit portal are matched to the property owners in county records and emailed as a clean Excel report. It replaced a manual process across two government websites with no APIs, and runs unattended on a Linux server for a real-estate client.',
@@ -390,7 +390,7 @@ export const projects: Project[] = [
     id: 'lien-ocr-pipeline',
     title: 'County Lien Records OCR Pipeline',
     engine: 'Python',
-    role: 'Sole developer · data pipeline, OCR, dashboard',
+    role: 'Sole developer: data pipeline, OCR and dashboard',
     year: '2026',
     summary:
       'Collects every new code-violation lien recorded in a US county, with the property address, lien amount and case number. The county website blocks automation, so instead of fighting it I used the county’s official public data feed, which publishes the same records daily.',
@@ -407,7 +407,7 @@ export const projects: Project[] = [
     id: 'assam-healthcare',
     title: 'Assam Healthcare website',
     engine: 'Web',
-    role: 'Sole developer · build and deployment',
+    role: 'Sole developer, from build to deployment',
     year: '2026',
     summary:
       'The website of a medical-supplies distributor in Multan. Hospitals and clinics browse the catalogue and request one quotation for many products. Prices never appear online, and staff run the whole site from the admin.',
@@ -442,7 +442,7 @@ export const projects: Project[] = [
     id: 'delivery-diagnostics-console',
     title: 'Delivery Diagnostics Console',
     engine: 'Web',
-    role: 'Lead developer · with DevInfantry, for a US client',
+    role: 'Lead developer with DevInfantry, for a US client',
     year: '2026',
     summary:
       'A read-only console that answers one question for a subscription product: what happened to this subscriber’s daily email, and why? It reads raw delivery events, works out each outcome and explains it in plain language, without trusting the data blindly.',
@@ -458,7 +458,7 @@ export const projects: Project[] = [
     id: 'introsort',
     title: 'Introsort, reproduced',
     engine: 'C++',
-    role: 'University · Analysis of Algorithms',
+    role: 'University project for Analysis of Algorithms',
     year: '2026',
     summary:
       'A C++17 implementation of Musser’s 1997 paper on introspective sorting, with the adversarial inputs from the paper and experiments that check its claims.',
@@ -474,7 +474,7 @@ export const projects: Project[] = [
     id: 'graph-news-classifier',
     title: 'Graph-based news classification',
     engine: 'Python',
-    role: 'University · Graph Theory',
+    role: 'University project for Graph Theory',
     year: '2024',
     summary:
       'Scrapes news articles in three categories, turns each article into a word graph and compares articles by how similar their graphs are.',
@@ -609,7 +609,7 @@ export const games: Game[] = [
     engine: 'Unity',
     genre: 'Physics flyer',
     blurb: 'Thrust and steer a rocket through three obstacle levels without touching the walls. Built while following a Unity course.',
-    controls: 'Space to thrust · Left / Right arrows to rotate',
+    controls: 'Space to thrust, Left and Right arrows to rotate',
     // Put the Unity WebGL build in public/games/rocket-boost/ (or upload it in the admin) and set:
     // playUrl: '/games/rocket-boost/index.html',
     aspect: 16 / 9,
@@ -660,7 +660,7 @@ export const controlsHelp = {
     ['A / D', 'Yaw'],
     ['↑ / ↓', 'Climb / dive'],
     ['Mouse drag', 'Look around'],
-    ['Shift', 'Boost · hold on a world to warp'],
+    ['Shift', 'Boost. Hold it while aimed at a world to warp'],
     ['Space', 'Fire'],
     ['L', "Ship's log: badges, paints"],
     ['P', 'Photo mode'],
@@ -671,6 +671,6 @@ export const controlsHelp = {
     ['Left stick', 'Up to fly, sideways to turn, push fully up to boost'],
     ['Second finger', 'Drag anywhere to look around'],
     ['Fire / Warp', 'Hold; warp appears when a world is ahead'],
-    ['LOG / camera', "Ship's log · photo mode"],
+    ['LOG / camera', "Ship's log and photo mode"],
   ],
 };
