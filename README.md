@@ -43,6 +43,15 @@ npm run dev
 
 Open http://localhost:5173. `npm run build` produces `frontend/dist/`.
 
+To see other visitors' ships, also start the live relay (the dev server proxies `/ws/` to it):
+
+```bash
+cd backend
+.venv\Scripts\python -m live
+```
+
+Without it the site works exactly the same, just single-player.
+
 ## Editing content (Django admin)
 
 Everything the site displays is edited at http://127.0.0.1:8000/admin/ and served from `/api/content/`:
@@ -129,6 +138,13 @@ seconds of immunity so the same world does not pull you straight back.
 - **Comet**: Comet Wren rides a tilted ellipse (sun at the focus, about five minutes per orbit) with an ion
   and dust tail that grows near the sun. It shows on the map and compass. Fly within a few units of the
   nucleus to catch it. Orbit numbers live in `comet` in the data file.
+- **Live pilots**: every visitor flies their own ship, and sees everyone else's in their paint, with
+  callsigns (the radar button, or O, lists them). When the system is quiet, faint "echo" ships replay
+  recent anonymous flight paths.
+- **Duels**: aim at a pilot and press C (or use the list) to challenge them. Once accepted, both ships
+  are placed facing each other above the planets: first to 3 kills in 3 minutes, 40 credits for a win.
+  The relay in `backend/live/` judges every hit from the positions it has seen, rewound by each
+  shooter's lag, so a modified browser cannot deal damage. Duels are opt-in; nobody can be shot uninvited.
 - Progress (fragments, unlock, golden core, comet, score) is saved in the browser's local storage.
 
 ## How it is built

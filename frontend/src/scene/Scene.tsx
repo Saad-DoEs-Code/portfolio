@@ -22,6 +22,7 @@ import { Station } from './Station';
 import { Ship } from './Ship';
 import { CameraRig } from './CameraRig';
 import { Asteroids } from './Asteroids';
+import { LivePilots } from './LivePilots';
 import { on, forcedDpr } from '@/debug';
 
 /** Flips the store to 'ready' once the first frame has actually been drawn (shaders compiled). */
@@ -211,6 +212,7 @@ export function Scene() {
               {on('asteroids') && <Asteroids />}
               {on('comet') && <Comet />}
               <TimeTrial />
+              <LivePilots />
             </>
           )}
           <PhotoCapture />

@@ -15,6 +15,7 @@ import { useContent } from '@/store/useContent';
 import { useLayoutModeSync } from '@/store/useLayoutMode';
 import { useAppStore } from '@/store/useAppStore';
 import { watchBadges } from '@/store/progress';
+import { useLiveConnection } from '@/ui/LiveUI';
 
 /** If the 3D view fails to start (lost or refused GPU context), fall back instead of a blank page. */
 class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -49,6 +50,7 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
   useGamepad();
   useAudioSync();
   useHistorySync();
+  useLiveConnection();
   useEffect(() => watchBadges(), []);
   const photoMode = useAppStore((s) => s.photoMode);
   useEffect(() => {

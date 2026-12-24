@@ -1,0 +1,25 @@
+[Unit]
+Description=Orbital portfolio live pilots relay (WebSockets)
+After=network.target
+
+[Service]
+User=portfolio
+Group=www-data
+WorkingDirectory=__APP_DIR__/backend
+# Settings come from backend/.env, like Django's. nginx (www-data) connects through this socket.
+Environment=LIVE_SOCKET=/run/portfolio-live/live.sock
+RuntimeDirectory=portfolio-live
+UMask=0007
+ExecStart=__APP_DIR__/backend/.venv/bin/python -m live
+Restart=on-failure
+RestartSec=3
+# The VPS is shared with another site: keep this small process on a short leash.
+MemoryMax=160M
+CPUQuota=60%
+TasksMax=32
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

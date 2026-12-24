@@ -165,6 +165,7 @@ backup into `backend/`), fix ownership as in step 5, start the service.
 | Symptom | Look at |
 | --- | --- |
 | 502 Bad Gateway | `sudo journalctl -u portfolio -n 50` (Django or gunicorn failed to start) |
+| Other pilots never appear | `sudo journalctl -u portfolio-live -n 50` (the live relay). The rest of the site works without it. |
 | Page loads, admin unstyled | `sudo -u portfolio /srv/portfolio/backend/.venv/bin/python /srv/portfolio/backend/manage.py collectstatic` |
 | Demos say "not configured" | `GROQ_API_KEY` in `.env`, then `sudo systemctl restart portfolio` |
 | Images or uploads 404 | ownership: step 5's `chown`/`chmod` lines |
@@ -182,3 +183,4 @@ backup into `backend/`), fix ownership as in step 5, start the service.
 | `DJANGO_HSTS_SECONDS` | HTTPS-only memory in browsers. Starts at 1 day; raise to `31536000` after a few weeks without problems. |
 | `LLM_PROVIDER`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` | Live demo providers. |
 | `DEMO_RATE_LIMIT_PER_HOUR` | Requests per visitor per demo per hour. |
+| `LIVE_ALLOWED_ORIGINS` | Optional. Sites allowed to connect to the live relay; defaults to `DJANGO_CSRF_TRUSTED_ORIGINS`. |

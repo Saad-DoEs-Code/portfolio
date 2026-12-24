@@ -39,31 +39,41 @@ echo "==> Permissions"
 [[ "$(id -gn "$APP_USER")" == "www-data" ]] || { systemctl stop portfolio; usermod --gid www-data "$APP_USER"; }
 fix_perms
 
-echo "==> Security headers"
-# Installs the header snippets and, once, adds their include to this site's own server block.
-# Only the portfolio site is touched; if nginx rejects the result, everything is put back.
+echo "==> Live pilots relay"
+# Its own small service (memory and CPU capped), so it can never take the main site down with it.
+{ echo "# managed by orbital-portfolio setup.sh"; sed "s#__APP_DIR__#$APP_DIR#g" "$APP_DIR/deploy/systemd/portfolio-live.service"; } > /etc/systemd/system/portfolio-live.service
+systemctl daemon-reload
+systemctl enable portfolio-live >/dev/null
+
+echo "==> nginx snippets"
+# Installs the portfolio's snippets and, once each, adds their include to this site's own server
+# block. Only the portfolio site is touched; if nginx rejects the result, everything is put back.
 SITE=/etc/nginx/sites-available/portfolio
+SNIPPETS=(portfolio_security_headers portfolio_live)
+for f in "${SNIPPETS[@]}"; do cp "$APP_DIR/deploy/nginx/$f" "/etc/nginx/$f"; done
+cp /etc/nginx/conf.d/portfolio_maps.conf /root/portfolio-maps.before-update 2>/dev/null || true
 cp "$APP_DIR/deploy/nginx/portfolio_maps.conf" /etc/nginx/conf.d/portfolio_maps.conf
-cp "$APP_DIR/deploy/nginx/portfolio_security_headers" /etc/nginx/portfolio_security_headers
 INSERTED=0
-if [[ -f "$SITE" ]] && ! grep -q "portfolio_security_headers" "$SITE"; then
-  INSERTED=1
-  cp "$SITE" /root/portfolio-site.before-headers
-  sed -i '0,/^[[:space:]]*root .*frontend\/dist;/s//&\n    include \/etc\/nginx\/portfolio_security_headers;/' "$SITE"
-fi
-if ! nginx -t 2>/tmp/portfolio-nginx-test.log; then
-  echo "    nginx rejected the security headers; putting the old config back:" >&2
-  cat /tmp/portfolio-nginx-test.log >&2
-  if [[ $INSERTED == 1 ]]; then
-    cp /root/portfolio-site.before-headers "$SITE"
-    rm -f /etc/nginx/conf.d/portfolio_maps.conf /etc/nginx/portfolio_security_headers
+for f in "${SNIPPETS[@]}"; do
+  if [[ -f "$SITE" ]] && ! grep -q "include /etc/nginx/$f;" "$SITE"; then
+    [[ $INSERTED == 1 ]] || cp "$SITE" /root/portfolio-site.before-update
+    INSERTED=1
+    sed -i "0,/^[[:space:]]*root .*frontend\/dist;/s//&\n    include \/etc\/nginx\/$f;/" "$SITE"
   fi
+done
+if ! nginx -t 2>/tmp/portfolio-nginx-test.log; then
+  echo "    nginx rejected the new snippets; putting the old config back:" >&2
+  cat /tmp/portfolio-nginx-test.log >&2
+  [[ $INSERTED == 1 ]] && cp /root/portfolio-site.before-update "$SITE"
+  if [[ -f /root/portfolio-maps.before-update ]]; then cp /root/portfolio-maps.before-update /etc/nginx/conf.d/portfolio_maps.conf
+  else rm -f /etc/nginx/conf.d/portfolio_maps.conf; fi
   nginx -t
 fi
 
 echo "==> Restarting"
 cp "$APP_DIR/deploy/nginx/portfolio_proxy_params" /etc/nginx/portfolio_proxy_params
 nginx -t && systemctl reload nginx
-systemctl restart portfolio
+systemctl restart portfolio portfolio-live
 systemctl --no-pager --lines=0 status portfolio | head -3
+systemctl --no-pager --lines=0 status portfolio-live | head -3
 echo "Done."

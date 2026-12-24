@@ -664,6 +664,8 @@ export const controlsHelp = {
     ['Space', 'Fire'],
     ['L', "Ship's log: badges, paints"],
     ['P', 'Photo mode (pause in a mission)'],
+    ['O', 'Other pilots online'],
+    ['C', 'Challenge the pilot ahead to a duel'],
     ['Esc', 'Cancel autopilot / close'],
     ['Gamepad', 'Left stick to fly, right stick to look, RT to fire, Start to pause'],
   ],
@@ -673,5 +675,6 @@ export const controlsHelp = {
     ['Second finger', 'Drag anywhere to look around'],
     ['Fire / Warp', 'Hold; warp appears when a world is ahead'],
     ['LOG / camera', "Ship's log and photo mode"],
+    ['Pilots button', 'See who else is flying, challenge them to a duel'],
   ],
 };

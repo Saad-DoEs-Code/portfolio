@@ -180,14 +180,16 @@ fix_perms
 
 echo "==> Service (only ours is started or restarted)"
 { echo "$MARKER"; sed "s#__APP_DIR__#$APP_DIR#g" "$APP_DIR/deploy/systemd/portfolio.service"; } > /etc/systemd/system/portfolio.service
+{ echo "$MARKER"; sed "s#__APP_DIR__#$APP_DIR#g" "$APP_DIR/deploy/systemd/portfolio-live.service"; } > /etc/systemd/system/portfolio-live.service
 systemctl daemon-reload
-systemctl enable portfolio >/dev/null
-systemctl restart portfolio
+systemctl enable portfolio portfolio-live >/dev/null
+systemctl restart portfolio portfolio-live
 
 echo "==> nginx site (other sites untouched)"
 cp "$APP_DIR/deploy/nginx/portfolio_proxy_params" /etc/nginx/portfolio_proxy_params
 cp "$APP_DIR/deploy/nginx/portfolio_maps.conf" /etc/nginx/conf.d/portfolio_maps.conf
 cp "$APP_DIR/deploy/nginx/portfolio_security_headers" /etc/nginx/portfolio_security_headers
+cp "$APP_DIR/deploy/nginx/portfolio_live" /etc/nginx/portfolio_live
 SITE=/etc/nginx/sites-available/portfolio
 if [[ ! -f "$SITE" ]] || ! grep -q "managed by Certbot" "$SITE"; then
   { echo "$MARKER"; sed -e "s#__APP_DIR__#$APP_DIR#g" -e "s#__DOMAIN__#${ALL_DOMAINS[*]}#g" "$APP_DIR/deploy/nginx/portfolio.conf"; } > "$SITE"

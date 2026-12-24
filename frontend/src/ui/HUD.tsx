@@ -11,6 +11,8 @@ import { useArena } from '@/store/arenaState';
 import { trialState } from '@/store/shipState';
 import { formatTime } from '@/scene/TimeTrial';
 import { BADGES } from '@/store/progress';
+import { LiveOverlay, PilotsButton } from './LiveUI';
+import { useLive } from '@/net/live';
 
 const CameraIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -48,6 +50,9 @@ export function HUD() {
   const badgeCount = useAppStore((s) => BADGES.filter((b) => b.earned(s)).length);
   const trialBest = useAppStore((s) => s.trialBest);
   const inArena = useArena((s) => s.inArena);
+  const dueling = useLive((s) => !!s.duel && !s.duel.result);
+  const duelFoe = useLive((s) => s.duel?.foe.name);
+  const showPilots = useLive((s) => s.showPanel);
   const visible = useVisibleWorlds();
   const { setTarget, setHovered, toggleMuted, setQuality, setShowHelp, setShowLog, setPhotoMode } = useAppStore();
   const [toastVisible, setToastVisible] = useState(false);
@@ -74,7 +79,9 @@ export function HUD() {
 
   const targetWorld = worlds.find((w) => w.id === target);
   const dockedWorld = worlds.find((w) => w.id === docked);
-  const status = snap.warping
+  const status = dueling
+    ? `Duel with ${duelFoe}`
+    : snap.warping
     ? 'warp jump'
     : dockedWorld
       ? phase === 'orbiting'
@@ -98,7 +105,7 @@ export function HUD() {
   };
 
   return (
-    <div className={`hud${showLog ? ' log-open' : ''}`}>
+    <div className={`hud${showLog ? ' log-open' : ''}${dueling ? ' dueling' : ''}`}>
       <div className="hud-top">
         <div className="brand">
           <span className="name">{profile.name}</span>
@@ -109,16 +116,19 @@ export function HUD() {
           <WarpIndicator snap={snap} isTouch={isTouch} />
         </div>
         <div className="hud-actions">
-          <button className="btn icon log-btn" title={`Ship's log (L), ${badgeCount} of ${BADGES.length} badges`} onClick={() => setShowLog(!showLog)} aria-label="Ship's log">
-            LOG
-            <span className="log-count">{badgeCount}</span>
-          </button>
-          {phase === 'flying' && !trialState.running && (
+          <PilotsButton />
+          {!dueling && (
+            <button className="btn icon log-btn" title={`Ship's log (L), ${badgeCount} of ${BADGES.length} badges`} onClick={() => setShowLog(!showLog)} aria-label="Ship's log">
+              LOG
+              <span className="log-count">{badgeCount}</span>
+            </button>
+          )}
+          {phase === 'flying' && !trialState.running && !dueling && (
             <button className="btn icon" title="Photo mode (P)" onClick={() => setPhotoMode(true)} aria-label="Photo mode">
               <CameraIcon />
             </button>
           )}
-          <button className="btn icon" title="Render quality" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')} aria-label="Toggle quality">
+          <button className="btn icon" title="Render quality" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')} aria-label={`${quality === 'high' ? 'HQ' : 'LQ'}: render quality, switch to ${quality === 'high' ? 'low' : 'high'}`}>
             {quality === 'high' ? 'HQ' : 'LQ'}
           </button>
           <button className="btn icon" title={muted ? 'Unmute (M)' : 'Mute (M)'} onClick={() => { audio.init(); toggleMuted(); }} aria-label="Toggle sound">
@@ -149,7 +159,7 @@ export function HUD() {
           </button>
         </div>
       )}
-      {showHelp && (
+      {showHelp && !showPilots && (
         <div className="help">
           <h3>Controls</h3>
           <table>
@@ -166,6 +176,9 @@ export function HUD() {
         </div>
       )}
 
+      <LiveOverlay />
+
+      {!dueling && (
       <nav className="nav" aria-label="Destinations">
         {visible.map((w) => (
           <button
@@ -181,6 +194,7 @@ export function HUD() {
           </button>
         ))}
       </nav>
+      )}
 
       <div className="hud-bottom">
         <MiniMap snap={snap} />

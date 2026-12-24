@@ -9,5 +9,7 @@ requests==2.34.2
 beautifulsoup4==4.15.0
 python-dotenv==1.2.4
 Pillow==13.0.0
+# Live pilots relay (backend/live)
+websockets==15.0.1
 # Production app server (Linux only; the VPS runs it, Windows dev uses runserver)
 gunicorn==23.0.0; sys_platform != "win32"

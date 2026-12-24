@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { input, trialState } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 import { useArena } from '@/store/arenaState';
+import { aimedPilot, duel, liveActions, useLive } from '@/net/live';
 
 const held = new Set<string>();
 
@@ -30,8 +31,29 @@ export function useKeyboard() {
         return;
       }
       if (arena.inArena && e.code === 'KeyL') return;
+      const lv = useLive.getState();
+      const launched = s.phase !== 'loading' && s.phase !== 'ready';
+      if (lv.invite && (e.code === 'KeyY' || e.code === 'KeyN')) {
+        if (e.code === 'KeyY') liveActions.accept();
+        else liveActions.decline();
+        return;
+      }
+      if (e.code === 'KeyO' && launched && !arena.inArena && !s.photoMode) {
+        lv.setShowPanel(!lv.showPanel);
+        if (!lv.showPanel) s.setShowHelp(false);
+        return;
+      }
+      if (e.code === 'KeyC' && launched && !arena.inArena && !lv.duel && !lv.outgoing) {
+        const p = aimedPilot();
+        if (p) liveActions.challenge(p.id);
+        return;
+      }
+      // A duel keeps the visitor in open flight: no log, photo mode or undocking shortcuts.
+      if (duel.active && (e.code === 'KeyL' || e.code === 'KeyP')) return;
       if (e.code === 'Escape') {
-        if (arena.inArena) arena.leave();
+        if (lv.showPanel) lv.setShowPanel(false);
+        else if (duel.active) return;
+        else if (arena.inArena) arena.leave();
         else if (s.photoMode) s.setPhotoMode(false);
         else if (s.showLog) s.setShowLog(false);
         else if (s.activeGame) s.setActiveGame(null);

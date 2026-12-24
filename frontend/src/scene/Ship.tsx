@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useArena } from '@/store/arenaState';
@@ -11,7 +11,9 @@ import { useContent } from '@/store/useContent';
 import { audio } from '@/audio/AudioEngine';
 import { motion } from '@/store/layoutState';
 import { spawnLaser, collideAsteroids } from './Asteroids';
-import { glowTexture } from './textures';
+import { ShipModel } from './ShipModel';
+import { spawnDuelBolt } from './LivePilots';
+import { duel, duelFrozen, liveActions } from '@/net/live';
 
 const worldsById: Record<string, World> = Object.fromEntries(worlds.map((w) => [w.id, w]));
 
@@ -107,7 +109,6 @@ export function Ship() {
   const shotSide = useRef(1);
   const warpStart = useRef(new THREE.Vector3());
   const nearWorlds = useRef(new Set<string>());
-  const tex = useMemo(() => glowTexture(), []);
   const paint = paintById(useAppStore((st) => st.paint));
 
   /** Resolve the ship against the sun, every world and the asteroid belts. */
@@ -176,7 +177,7 @@ export function Ship() {
 
   /** Charge the warp drive while Shift (or the touch button) is held on an aimed world. */
   const updateWarp = (pos: THREE.Vector3, fwd: THREE.Vector3, targetId: string | null, dt: number) => {
-    if (combat.active) {
+    if (combat.active || duel.active) {
       shipState.aimedWorld = null;
       shipState.warpCharge = 0;
       audio.setWarpCharge(0);
@@ -247,9 +248,10 @@ export function Ship() {
 
     const active = s.phase === 'flying' || s.phase === 'orbiting' || s.phase === 'docked';
 
-    // Photo mode holds the ship still for its portrait; a destroyed ship in the arena stays down.
-    if (s.photoMode || (combat.active && combat.shipDown)) {
-      if (group.current) group.current.visible = !combat.shipDown || !combat.active;
+    // Photo mode holds the ship still for its portrait; a destroyed ship (arena or duel) stays down,
+    // and a duel's countdown holds both ships on their marks.
+    if (s.photoMode || (combat.active && combat.shipDown) || duelFrozen()) {
+      if (group.current) group.current.visible = !(combat.active && combat.shipDown) && !(duel.active && duel.downUntil > 0);
       vel.set(0, 0, 0);
       shipState.speed = 0;
       shipState.boosting = false;
@@ -326,7 +328,7 @@ export function Ship() {
           audio.playDock(w.note);
         }
       }
-    } else if (s.target && worldPositions.has(s.target)) {
+    } else if (s.target && worldPositions.has(s.target) && !duel.active) {
       // Flight input takes over from the autopilot. A look drag only does once it is deliberate
       // (a real swipe, not the jitter of a tap), so tapping worlds never cancels the trip.
       if (manualInput || Math.hypot(input.lookDX, input.lookDY) > 0.22) s.setTarget(null);
@@ -463,7 +465,7 @@ export function Ship() {
       updateWarp(pos, fwd, null, dt);
 
       // Orbital capture: get close to a world while flying toward it and it pulls you into orbit.
-      if (t > immuneUntil.current && !shipState.warping && !trialState.running && !combat.active) {
+      if (t > immuneUntil.current && !shipState.warping && !trialState.running && !combat.active && !duel.active) {
         for (const w of worlds) {
           const wp = worldPositions.get(w.id);
           if (!wp) continue;
@@ -490,8 +492,14 @@ export function Ship() {
           arenaFire(muzzle, q, vel);
           audio.playLaser();
         }
+      } else if (duel.active) {
+        // Duel shots fly in their own pool, checked against the foe; the relay decides what hits.
+        spawnDuelBolt(muzzle, q, vel);
+        liveActions.fire(muzzle, q);
+        audio.playLaser();
       } else {
         spawnLaser(muzzle, q, vel);
+        liveActions.fire(muzzle, q);
         audio.playLaser();
       }
     }
@@ -531,61 +539,7 @@ export function Ship() {
 
   return (
     <group ref={group}>
-      <group ref={body}>
-        {/* fuselage */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.5]}>
-          <coneGeometry args={[0.34, 1.5, 10]} />
-          <meshStandardMaterial color="#c9c4e6" metalness={0.75} roughness={0.3} />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.75]}>
-          <cylinderGeometry args={[0.34, 0.26, 1.1, 10]} />
-          <meshStandardMaterial color={paint.hull} metalness={0.8} roughness={0.35} />
-        </mesh>
-        {/* cockpit */}
-        <mesh position={[0, 0.2, -0.25]} scale={[0.55, 0.38, 0.9]}>
-          <sphereGeometry args={[0.4, 20, 16]} />
-          <meshStandardMaterial color="#4ff2ff" emissive="#1b6f80" emissiveIntensity={0.7} metalness={0.4} roughness={0.12} transparent opacity={0.9} />
-        </mesh>
-        {/* wings */}
-        {[-1, 1].map((sgn) => (
-          <group key={sgn}>
-            <mesh position={[sgn * 0.78, -0.04, 0.35]} rotation={[0, 0, sgn * -0.12]}>
-              <boxGeometry args={[1.25, 0.06, 0.75]} />
-              <meshStandardMaterial color={paint.wing} metalness={0.7} roughness={0.35} />
-            </mesh>
-            <mesh position={[sgn * 1.38, 0.02, 0.35]}>
-              <boxGeometry args={[0.08, 0.28, 0.6]} />
-              <meshStandardMaterial color="#c9c4e6" metalness={0.75} roughness={0.3} />
-            </mesh>
-            <mesh position={[sgn * 1.4, 0.18, 0.1]}>
-              <sphereGeometry args={[0.05, 8, 8]} />
-              <meshBasicMaterial color={sgn < 0 ? '#ff4d6d' : '#4ff26b'} toneMapped={false} />
-            </mesh>
-          </group>
-        ))}
-        {/* tail fin */}
-        <mesh position={[0, 0.3, 0.75]} rotation={[0.25, 0, 0]}>
-          <boxGeometry args={[0.06, 0.5, 0.6]} />
-          <meshStandardMaterial color={paint.wing} metalness={0.7} roughness={0.35} />
-        </mesh>
-        {/* engine */}
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 1.4]}>
-          <cylinderGeometry args={[0.3, 0.22, 0.3, 12, 1, true]} />
-          <meshStandardMaterial color="#3a3560" metalness={0.9} roughness={0.4} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh ref={engine} position={[0, 0, 1.45]}>
-          <sphereGeometry args={[0.2, 12, 12]} />
-          <meshBasicMaterial color={paint.glow} toneMapped={false} />
-        </mesh>
-        <mesh ref={exhaust} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 2.2]}>
-          <coneGeometry args={[0.22, 1.6, 10, 1, true]} />
-          <meshBasicMaterial color={paint.glow} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
-        </mesh>
-        <sprite position={[0, 0, 1.6]} scale={[0.9, 0.9, 1]}>
-          <spriteMaterial map={tex} color={paint.glow} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
-        </sprite>
-        <pointLight ref={engineLight} color={paint.glow} intensity={4} distance={7} decay={2} position={[0, 0, 1.8]} />
-      </group>
+      <ShipModel paint={paint} bodyRef={body} engineRef={engine} exhaustRef={exhaust} lightRef={engineLight} withLight />
     </group>
   );
 }

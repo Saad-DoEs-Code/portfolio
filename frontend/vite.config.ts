@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 // In development the Django back end runs on :8000. The API, uploaded game builds (/play)
 // and uploaded media are proxied so the site and the games share one origin.
 const backend = process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8000';
+const live = process.env.VITE_LIVE_URL ?? 'http://127.0.0.1:8765';
 
 export default defineConfig({
   plugins: [react()],
@@ -17,6 +18,8 @@ export default defineConfig({
       '/api': { target: backend, changeOrigin: true },
       '/play': { target: backend, changeOrigin: true },
       '/media': { target: backend, changeOrigin: true },
+      // Live pilots relay (python -m live in backend/).
+      '/ws': { target: live, ws: true, changeOrigin: true },
     },
   },
   build: {
