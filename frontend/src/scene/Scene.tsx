@@ -12,6 +12,7 @@ import { useArena, combat } from '@/store/arenaState';
 import { PhotoCapture } from './PhotoCapture';
 import { Nebula } from './Nebula';
 import { Starfield } from './Starfield';
+import { DeepSpace } from './DeepSpace';
 import { Sun } from './Sun';
 import { Orbits } from './Orbits';
 import { Planet } from './Planet';
@@ -143,6 +144,7 @@ export function Scene() {
         <Suspense fallback={null}>
           {on('nebula') && <Nebula />}
           {on('stars') && <Starfield />}
+          {on('deepspace') && <DeepSpace />}
           {inArena ? (
             <Arena />
           ) : (

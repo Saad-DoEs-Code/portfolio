@@ -631,8 +631,8 @@ export function Arena() {
       <hemisphereLight args={['#6a4dff', '#0b0620', 0.5]} />
       <directionalLight position={[80, 120, 60]} intensity={2.4} color="#ffe2c0" />
 
-      {/* A gas giant and a wrecked ring hang in the distance. */}
-      <mesh position={[-380, -60, -620]}>
+      {/* A gas giant and a wrecked ring hang in the distance, clear of the black hole up and to the left. */}
+      <mesh position={[150, -260, -620]}>
         <sphereGeometry args={[170, 48, 32]} />
         <meshStandardMaterial color="#4a1e2a" emissive="#2a0a14" emissiveIntensity={0.6} roughness={0.9} />
       </mesh>

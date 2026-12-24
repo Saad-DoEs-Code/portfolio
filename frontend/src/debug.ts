@@ -1,6 +1,6 @@
 /**
  * Dev-only URL flags for profiling, e.g. ?no=nebula,bloom,asteroids&dpr=1&auto=1
- *   no=   comma list of scene parts to skip: nebula, stars, sun, orbits, planets, station, asteroids, ship, bloom
+ *   no=   comma list of scene parts to skip: nebula, stars, deepspace, sun, orbits, planets, station, asteroids, ship, bloom
  *   dpr=  force a device pixel ratio
  *   auto= launch immediately once ready
  */
