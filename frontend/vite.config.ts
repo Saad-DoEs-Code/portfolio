@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { seo } from './seo';
 import { fileURLToPath, URL } from 'node:url';
 
 // In development the Django back end runs on :8000. The API, uploaded game builds (/play)
@@ -8,7 +9,7 @@ const backend = process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8000';
 const live = process.env.VITE_LIVE_URL ?? 'http://127.0.0.1:8765';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), seo()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

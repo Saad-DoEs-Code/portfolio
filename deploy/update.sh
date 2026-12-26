@@ -54,7 +54,7 @@ echo "==> nginx snippets"
 # Installs the portfolio's snippets and, once each, adds their include to this site's own server
 # block. Only the portfolio site is touched; if nginx rejects the result, everything is put back.
 SITE=/etc/nginx/sites-available/portfolio
-SNIPPETS=(portfolio_security_headers portfolio_live)
+SNIPPETS=(portfolio_security_headers portfolio_live portfolio_seo)
 for f in "${SNIPPETS[@]}"; do cp "$APP_DIR/deploy/nginx/$f" "/etc/nginx/$f"; done
 cp /etc/nginx/conf.d/portfolio_maps.conf /root/portfolio-maps.before-update 2>/dev/null || true
 cp "$APP_DIR/deploy/nginx/portfolio_maps.conf" /etc/nginx/conf.d/portfolio_maps.conf

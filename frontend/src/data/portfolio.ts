@@ -164,7 +164,7 @@ export const siteText: SiteText = {
   menuLabel: 'Orbital portfolio',
   menuIntro: 'A small solar system of my work. Each world is a section.',
   metaDescription:
-    'Saad: Python automation engineer. Web scrapers, data pipelines and Django platforms that run on their own. Fly through my solar system to see the work.',
+    'Saad ur Rehman is a Python automation engineer in Multan, Pakistan. He builds web scrapers, data pipelines and Django platforms. Explore his playable 3D portfolio.',
   aboutLinksHeading: 'Links',
   aboutExtraHeading: 'Off duty',
   arcadeIntro:
@@ -180,7 +180,7 @@ export const siteText: SiteText = {
 };
 
 export const profile: Profile = {
-  name: 'Saad',
+  name: 'Saad ur Rehman',
   handle: '@saad.does.code',
   title: 'Python automation engineer and software developer',
   tagline: 'I build systems that run on their own.',

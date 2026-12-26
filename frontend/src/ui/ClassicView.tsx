@@ -64,7 +64,7 @@ export function ClassicView({ reason, onPlay }: { reason: string; onPlay?: () =>
     <div className="classic">
       <header className="classic-head">
         <div className="brand">
-          <span className="name">{profile.name}</span>
+          <h1 className="name">{profile.name}</h1>
           <span className="role">{profile.title}</span>
         </div>
         <p className="classic-note">
@@ -105,6 +105,9 @@ export function ClassicView({ reason, onPlay }: { reason: string; onPlay?: () =>
           <Body />
         </main>
       )}
+      <footer className="classic-note">
+        <a href="/about/">Everything about {profile.name} on one page</a>
+      </footer>
     </div>
   );
 }

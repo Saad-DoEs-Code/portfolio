@@ -123,6 +123,14 @@ export function LaunchScreen() {
 
       <div className="menu-foot">
         <span role="status">{ready ? 'Ready' : 'Building the solar system…'}</span>
+        <a href="/about/">About</a>
+        {profile.socials
+          .filter((s) => s.url.startsWith('https://'))
+          .map((s) => (
+            <a key={s.url} rel="me" href={s.url}>
+              {s.label}
+            </a>
+          ))}
       </div>
     </div>
   );

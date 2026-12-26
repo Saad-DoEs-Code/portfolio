@@ -136,12 +136,12 @@ h1, h2, h3, h4 {
 .menu.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
 .menu-top { position: absolute; top: clamp(1.25rem, 5vw, 4rem); left: clamp(1.25rem, 5vw, 4rem); right: clamp(1.25rem, 5vw, 4rem); display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 .menu-title {
-  font-size: clamp(4.5rem, 15vw, 11rem);
+  font-size: clamp(3rem, 10vw, 8rem);
   line-height: 0.86;
   letter-spacing: 0.01em;
   margin-bottom: 0.4rem;
 }
-.menu-title span { display: block; color: var(--ink); opacity: 0.9; font-size: 0.4em; letter-spacing: 0.06em; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.8); }
+.menu-title span { display: block; color: var(--ink); opacity: 0.9; font-size: 0.5em; letter-spacing: 0.06em; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.8); }
 .menu-sub { color: var(--ink-2); max-width: 46ch; margin: 0.75rem 0 1.75rem; }
 .menu-list { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 0.1rem; max-width: 380px; }
 .menu-list button {
@@ -170,7 +170,8 @@ h1, h2, h3, h4 {
 .menu-list button:hover, .menu-list button:focus-visible { border-left-color: var(--accent); color: var(--accent); transform: translateX(4px); }
 .menu-list button:focus-visible { outline: none; }
 .menu-list button[disabled] { color: var(--ink-3); cursor: default; transform: none; border-left-color: transparent; }
-.menu-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.1em; display: flex; gap: 1.5rem; align-items: center; }
+.menu-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.1em; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; }
+.menu-foot a { color: var(--ink-2); }
 .menu-help { max-width: 380px; margin: 0 0 1.25rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
 .menu-help table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .menu-help td { padding: 0.2rem 0; color: var(--ink-2); }
@@ -767,6 +768,7 @@ body[data-classic='1'] { touch-action: auto; overflow: auto; }
 body[data-classic='1'] #root { height: auto; min-height: 100%; }
 .classic { max-width: 880px; margin: 0 auto; padding: calc(1.5rem + var(--safe-top)) 1.25rem 0; }
 .classic-head .brand { margin-bottom: 0.5rem; }
+.classic-head h1.name { margin: 0; line-height: inherit; }
 .classic-note { color: var(--ink-3); font-size: 13px; margin: 0 0 1rem; }
 .classic-head .tabs a {
   flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem;

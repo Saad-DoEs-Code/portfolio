@@ -190,6 +190,7 @@ cp "$APP_DIR/deploy/nginx/portfolio_proxy_params" /etc/nginx/portfolio_proxy_par
 cp "$APP_DIR/deploy/nginx/portfolio_maps.conf" /etc/nginx/conf.d/portfolio_maps.conf
 cp "$APP_DIR/deploy/nginx/portfolio_security_headers" /etc/nginx/portfolio_security_headers
 cp "$APP_DIR/deploy/nginx/portfolio_live" /etc/nginx/portfolio_live
+cp "$APP_DIR/deploy/nginx/portfolio_seo" /etc/nginx/portfolio_seo
 SITE=/etc/nginx/sites-available/portfolio
 if [[ ! -f "$SITE" ]] || ! grep -q "managed by Certbot" "$SITE"; then
   { echo "$MARKER"; sed -e "s#__APP_DIR__#$APP_DIR#g" -e "s#__DOMAIN__#${ALL_DOMAINS[*]}#g" "$APP_DIR/deploy/nginx/portfolio.conf"; } > "$SITE"

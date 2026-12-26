@@ -101,7 +101,8 @@ export const useContent = create<ContentState>((set, get) => ({
           demos: data.demos,
           source: 'api',
         });
-        applyDocumentMeta(profile, site);
+        // Without admin copy, keep the title and description index.html was written with.
+        if (data.profile) applyDocumentMeta(profile, site);
         attempt = 0;
       } catch {
         // A failure must never downgrade a successful load.

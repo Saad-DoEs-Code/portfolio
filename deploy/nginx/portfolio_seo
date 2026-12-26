@@ -1,0 +1,16 @@
+# Orbital portfolio: one address per page, for search engines. Included in the portfolio server
+# block by update.sh / setup.sh; $portfolio_apex is defined in portfolio_maps.conf.
+
+# www shows the same site, which splits its search ranking in two. Send it to the main domain.
+if ($portfolio_apex) {
+    return 301 https://$portfolio_apex$request_uri;
+}
+
+# The plain-text profile page (frontend/seo.ts).
+location = /about {
+    return 301 /about/;
+}
+location = /about/ {
+    expires epoch;
+    try_files /about/index.html =404;
+}

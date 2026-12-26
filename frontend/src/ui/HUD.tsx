@@ -122,7 +122,7 @@ export function HUD() {
     <div className={`hud${showLog ? ' log-open' : ''}${dueling || racing ? ' dueling' : ''}`}>
       <div className="hud-top">
         <div className="brand">
-          <span className="name">{profile.name}</span>
+          <span className="name">{profile.name.split(' ')[0]}</span>
           <span className="role">{profile.title}</span>
         </div>
         <div className="hud-center">
