@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { hazard } from './deepPhysics';
 import { shipState, input, photoCam } from '@/store/shipState';
 import { useAppStore } from '@/store/useAppStore';
 import { layoutState, motion } from '@/store/layoutState';
@@ -131,7 +132,11 @@ export function CameraRig() {
       cam.clearViewOffset();
     }
 
-    const targetFov = docked ? 55 : orbiting ? 58 : shipState.warping ? 62 + warp * (motion.reduced ? 10 : 38) : 60 + Math.min(shipState.speed, 55) * 0.2 + shipState.warpCharge * 6;
+    // Near the black hole space itself stretches: the view widens as tides grow, and far more while falling in.
+    const falling = hazard.dying?.kind === 'blackhole' ? Math.min(1, (state.clock.elapsedTime - hazard.dying.at) / 3.4) : 0;
+    const tides = motion.reduced ? 0 : hazard.tidal * 14 + falling * 60;
+    const targetFov =
+      (docked ? 55 : orbiting ? 58 : shipState.warping ? 62 + warp * (motion.reduced ? 10 : 38) : 60 + Math.min(shipState.speed, 55) * 0.2 + shipState.warpCharge * 6) + tides;
     cam.fov += (targetFov - cam.fov) * Math.min(1, dt * (shipState.warping ? 8 : 3));
     cam.updateProjectionMatrix();
     first.current = false;

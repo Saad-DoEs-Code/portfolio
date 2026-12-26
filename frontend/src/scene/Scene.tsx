@@ -24,6 +24,7 @@ import { Ship } from './Ship';
 import { CameraRig } from './CameraRig';
 import { Asteroids } from './Asteroids';
 import { LivePilots } from './LivePilots';
+import { Race } from './Race';
 import { SpaceDust } from './SpaceDust';
 import { on, forcedDpr } from '@/debug';
 
@@ -239,6 +240,7 @@ export function Scene() {
               {on('asteroids') && <Asteroids />}
               {on('comet') && <Comet />}
               <TimeTrial />
+              <Race />
               <LivePilots />
             </>
           )}

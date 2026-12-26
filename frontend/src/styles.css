@@ -315,9 +315,14 @@ body[data-docked='1'] .brand .role { display: none; }
 .toast {
   position: absolute;
   top: calc(5rem + var(--safe-top));
-  left: 50%;
-  margin-left: -140px;
-  width: 280px;
+  /* Centred without a transform (the fade-in animates one); grows with longer messages and wraps. */
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  min-width: 280px;
+  max-width: min(560px, calc(100vw - 2rem));
+  box-sizing: border-box;
   text-align: center;
   padding: 0.5rem 1rem;
   border-radius: var(--radius);
@@ -329,7 +334,8 @@ body[data-docked='1'] .brand .role { display: none; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   animation: fadein 0.3s ease;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.3;
 }
 
 /* ---------- Help ---------- */
@@ -1271,3 +1277,102 @@ body[data-hud='compact'] .nav .survey {
   border: 1px dashed var(--line-strong); border-radius: 22px; white-space: nowrap;
 }
 body[data-hud='compact'] .nav button.next { border-color: var(--accent-2); }
+
+/* ---------------------------------------------------------------- Deep space */
+.deep-label {
+  display: grid; justify-items: center; gap: 1px; font-family: var(--mono); white-space: nowrap; transition: opacity 0.4s;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.deep-label b { font-family: var(--display); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--c, var(--ink)); font-weight: 600; }
+.deep-label span { font-size: 9px; letter-spacing: 0.12em; color: var(--ink-3); }
+.instrument.minimap .deep-pip { opacity: 0.9; }
+
+/* What the far bodies do to the view. Each layer is driven by a custom property set every frame. */
+.deep-veil {
+  position: fixed; inset: 0; pointer-events: none; z-index: 2;
+  --tidal: 0; --rad: 0; --beam: 0; --heat: 0; --worm: 0; --flicker: 0.5;
+  background:
+    radial-gradient(ellipse at center, transparent calc(62% - var(--tidal) * 42%), rgba(0, 0, 0, calc(var(--tidal) * 0.92)) 100%),
+    radial-gradient(ellipse at center, transparent 45%, rgba(255, 120, 30, calc(var(--heat) * 0.55)) 100%),
+    radial-gradient(ellipse at center, transparent 50%, rgba(160, 110, 255, calc(var(--worm) * 0.7)) 100%),
+    radial-gradient(ellipse at center, rgba(190, 235, 255, calc(var(--beam) * 0.55)) 0%, rgba(120, 220, 255, calc(var(--beam) * 0.25)) 70%),
+    repeating-linear-gradient(0deg, rgba(150, 255, 210, calc(var(--rad) * var(--flicker) * 0.09)) 0 1px, transparent 1px 3px);
+}
+.deep-strip {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(10.6rem + var(--safe-bottom));
+  display: grid; gap: 0.3rem; justify-items: center; text-align: center; width: min(460px, calc(100vw - 1.5rem));
+  padding: 0.55rem 0.9rem 0.6rem; border-radius: var(--radius); background: rgba(20, 17, 29, 0.82); border: 1px solid var(--line);
+  pointer-events: none; animation: fadein 0.3s ease;
+}
+.deep-strip b { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); font-weight: 500; }
+.deep-strip span { font-size: 13px; color: var(--ink-2); }
+.deep-strip .deep-meter { display: block; width: 100%; height: 4px; background: var(--line); border-radius: 1px; overflow: hidden; }
+.deep-strip .deep-meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
+.deep-strip[data-kind='blackhole'] { border-color: #ff9b4a; }
+.deep-strip[data-kind='blackhole'] .deep-meter i { background: #ff9b4a; }
+.deep-strip[data-kind='pulsar'] { border-color: #8fd8ff; }
+.deep-strip[data-kind='pulsar'] .deep-meter i { background: #8fd8ff; }
+.deep-strip[data-kind='binary'] { border-color: #ffc58a; }
+.deep-strip[data-kind='binary'] .deep-meter i { background: #ff8a3d; }
+.deep-strip[data-kind='wormhole'] { border-color: #c79bff; }
+.deep-strip[data-danger='1'] { animation: deep-pulse 0.7s ease-in-out infinite alternate; }
+.deep-strip[data-danger='1'] span { color: #ffb4a0; }
+@keyframes deep-pulse { from { box-shadow: 0 0 0 rgba(255, 90, 60, 0); } to { box-shadow: 0 0 22px rgba(255, 90, 60, 0.55); } }
+.deep-death {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; gap: 0.5rem; text-align: center; pointer-events: none;
+  --fade: 0; background: rgba(0, 0, 0, calc(var(--fade) * 0.88));
+}
+.deep-death[data-kind='pulsar'] { background: rgba(200, 240, 255, calc((1 - var(--fade)) * 0.85)); }
+.deep-death[data-kind='binary'] { background: rgba(255, 150, 60, calc((1 - var(--fade)) * 0.8)); }
+.deep-death b {
+  font-family: var(--display); font-size: clamp(1.8rem, 5vw, 3.2rem); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600;
+  color: var(--ink); opacity: var(--fade); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+.deep-death span { font-size: 15px; color: var(--ink-2); opacity: var(--fade); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+body[data-hud='compact'] .deep-strip { bottom: calc(13.5rem + var(--safe-bottom)); }
+@media (prefers-reduced-motion: reduce) { .deep-strip[data-danger='1'] { animation: none; } }
+
+/* ---------------------------------------------------------------- Races and arrivals */
+.race-card { border-color: #ffd27a; }
+.race-card .racers { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; }
+.race-card .racers li { font-family: var(--mono); font-size: 11px; padding: 0.1rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); }
+.race-bar .side b { font-family: var(--display); font-size: 1.3rem; font-weight: 600; line-height: 1; }
+.race-bar .side:last-child { text-align: right; }
+.race-bar .who { font-size: 0.8rem; color: var(--ink-3); }
+.race-bar .mid .clock { font-family: var(--display); font-size: 1.5rem; color: var(--ink); letter-spacing: 0.04em; }
+.race-standings {
+  position: absolute; right: calc(1rem + var(--safe-right, 0px)); top: calc(8.4rem + var(--safe-top)); margin: 0; padding: 0.5rem 0.7rem 0.5rem 1.7rem;
+  min-width: 170px; border-radius: var(--radius); background: rgba(20, 17, 29, 0.8); border: 1px solid var(--line); pointer-events: none;
+  font-family: var(--mono); font-size: 12px;
+}
+.race-standings li { padding: 0.12rem 0; color: var(--ink-2); }
+.race-standings li b { font-weight: 500; margin-right: 0.6rem; }
+.race-standings li span { float: right; color: var(--ink-3); }
+.race-standings li.me b { color: var(--accent-2); }
+.race-result ol { text-align: left; margin: 0.6rem 0 0.3rem; padding-left: 1.4rem; font-family: var(--mono); font-size: 13px; }
+.race-result li { padding: 0.15rem 0; }
+.race-result li b { margin-right: 1rem; font-weight: 500; }
+.race-result li span { float: right; color: var(--ink-3); }
+.race-result li.me b { color: var(--accent-2); }
+.foe-marker.gate-marker .bracket { stroke: #7de8ff; }
+.foe-marker.gate-marker .arrow { fill: #7de8ff; }
+.foe-marker.gate-marker .dist { color: #a8f2ff; }
+.pilots-panel .race-start { margin-top: 0.7rem; }
+.pilots-panel .race-start p { margin: 0.2rem 0 0.5rem; font-size: 13px; color: var(--ink-2); }
+.join-cards {
+  position: absolute; left: calc(1rem + var(--safe-left, 0px)); bottom: calc(13rem + var(--safe-bottom)); display: grid; gap: 0.4rem;
+  width: min(330px, calc(100vw - 2rem)); pointer-events: none;
+}
+.join-card {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem 0.5rem 0.8rem; border-radius: var(--radius);
+  background: rgba(20, 17, 29, 0.9); border: 1px solid var(--accent-2); animation: fadein 0.3s ease; pointer-events: auto; font-size: 13px;
+}
+.join-card span { flex: 1; min-width: 0; }
+.join-card b { color: var(--accent-2); font-weight: 600; }
+body[data-hud='compact'] .join-cards { left: 50%; transform: translateX(-50%); bottom: auto; top: calc(12.5rem + var(--safe-top)); }
+body[data-hud='compact'] .race-standings { top: auto; bottom: calc(12rem + var(--safe-bottom)); right: 0.6rem; min-width: 140px; font-size: 11px; }
+.race-card .nowrap { white-space: nowrap; }
+/* Phones: duels and races need the top of the screen, so the world chips step aside until it is over. */
+body[data-hud='compact'] .hud.dueling .nav { display: none; }
+body[data-hud='compact'] .deep-death { padding: 0 1.2rem; }
+body[data-hud='compact'] .deep-death b { font-size: clamp(1.3rem, 7vw, 2rem); }

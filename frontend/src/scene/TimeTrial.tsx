@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { useAppStore } from '@/store/useAppStore';
 import { shipState, trialState } from '@/store/shipState';
 import { audio } from '@/audio/AudioEngine';
+import { race } from '@/net/live';
 
 /**
  * Ring time trial. Ring 0 is the start and finish gate, just ahead of the launch point. The course
@@ -119,7 +120,8 @@ export function TimeTrial() {
     const s = useAppStore.getState();
     const pos = shipState.position;
     const from = prevPos.current;
-    const flying = s.phase === 'flying' && !s.target && !shipState.warping && !s.photoMode;
+    // Not during a multiplayer race (its first gate shares the same sky).
+    const flying = s.phase === 'flying' && !s.target && !shipState.warping && !s.photoMode && !race.active;
 
     if (trialState.running) {
       if (!flying) stop('Ring trial cancelled');

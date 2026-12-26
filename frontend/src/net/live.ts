@@ -101,6 +101,22 @@ export const duel = {
 };
 export const duelFrozen = () => duel.active && (now() < duel.goAt || duel.downUntil > 0);
 
+export const RACE_CREDITS = 30;
+/** The race as the ship and scene see it. */
+export const race = {
+  active: false,
+  goAt: 0,
+  endsAt: 0,
+  laps: 2,
+  gatesPerLap: 10,
+  /** Gates I have passed (0 on the grid); the next one is gates[(passed + 1) % gatesPerLap]. */
+  passed: 0,
+  finished: false,
+  /** Where the next gate sits on screen, for the HUD's edge marker. */
+  screen: { x: 0, y: 0, onScreen: false, behind: false, distance: 0 },
+};
+export const raceFrozen = () => race.active && now() < race.goAt;
+
 export type LiveStatus = 'off' | 'connecting' | 'online' | 'offline' | 'full';
 export interface RosterEntry {
   id: string;
@@ -116,6 +132,35 @@ export interface DuelView {
   kos: Record<string, number>;
   /** Set when it is over: winner id (or null for a draw), why, and whether it counts on the leaderboard. */
   result: { winner: string | null; reason: string; ranked: boolean } | null;
+}
+export interface RaceLobby {
+  host: string;
+  hostName: string;
+  entrants: RosterEntry[];
+  closesAt: number;
+  laps: number;
+  max: number;
+}
+export interface RaceRow {
+  id: string;
+  name: string;
+  gates: number;
+  time: number | null;
+  place?: number;
+}
+export interface RaceView {
+  goAt: number;
+  endsAt: number;
+  laps: number;
+  total: number;
+  rows: RaceRow[];
+  /** Set when it is over. */
+  result: RaceRow[] | null;
+}
+export interface JoinNote {
+  id: string;
+  name: string;
+  at: number;
 }
 export interface LadderRow {
   name: string;
@@ -141,6 +186,14 @@ interface LiveStore {
   ladder: LadderRow[];
   /** Latest quick message per pilot (mine too), cleared after a few seconds. */
   emotes: Record<string, { e: number; at: number }>;
+  /** An open race lobby in this system (anyone can join until it closes). */
+  lobby: RaceLobby | null;
+  /** My race, once it has started. */
+  race: RaceView | null;
+  /** Pilots in a race right now (mine or someone else's). */
+  racing: string[];
+  /** Recent arrivals, shown as short cards. */
+  joins: JoinNote[];
   setEnabled: (on: boolean) => void;
   setShowPanel: (v: boolean) => void;
 }
@@ -167,6 +220,10 @@ export const useLive = create<LiveStore>((set) => ({
   showPanel: false,
   ladder: [],
   emotes: {},
+  lobby: null,
+  race: null,
+  racing: [],
+  joins: [],
   setEnabled: (enabled) => {
     try {
       if (enabled) localStorage.removeItem(OPT_OUT_KEY);
@@ -356,7 +413,8 @@ function resetWorld() {
   live.pilots.clear();
   live.shots.length = 0;
   if (duel.active) finishDuelLocally();
-  useLive.setState({ myId: null, roster: [], dueling: [], invite: null, outgoing: null, duel: null });
+  race.active = false;
+  useLive.setState({ myId: null, roster: [], dueling: [], invite: null, outgoing: null, duel: null, lobby: null, race: null, racing: [], joins: [] });
 }
 
 type Msg = Record<string, unknown> & { t: string };
@@ -379,11 +437,21 @@ function onMessage(m: Msg) {
       for (const p of m.pilots as RosterEntry[]) upsertRoster(p);
       syncRoster();
       connection.welcomed();
+      // Say so when others are already here, once per visit (not on every reconnect).
+      const others = (m.pilots as RosterEntry[]).length;
+      if (others > 0 && !greeted) {
+        useAppStore.getState().notify(`${others} other pilot${others === 1 ? ' is' : 's are'} flying here right now. Open Pilots (O) to say hi.`);
+        audio.playJoin();
+      }
+      greeted = true;
       break;
     }
-    case 'join':
-      upsertRoster(m as unknown as RosterEntry);
+    case 'join': {
+      const card = m as unknown as RosterEntry;
+      upsertRoster(card);
+      noteJoin(card);
       break;
+    }
     case 'leave':
       live.pilots.delete(m.id as string);
       syncRoster();
@@ -488,9 +556,144 @@ function onMessage(m: Msg) {
       }
       break;
     }
+    case 'raceLobby': {
+      const lobby: RaceLobby = {
+        host: m.host as string,
+        hostName: m.hostName as string,
+        entrants: m.entrants as RosterEntry[],
+        closesAt: now() + (m.closes as number),
+        laps: m.laps as number,
+        max: m.max as number,
+      };
+      const fresh = !store.lobby;
+      useLive.setState({ lobby });
+      if (fresh && lobby.host !== live.id) audio.playJoin();
+      break;
+    }
+    case 'raceFailed':
+      useAppStore.getState().notify(m.reason as string);
+      break;
+    case 'raceOff':
+      if (store.lobby && m.reason && store.lobby.entrants.some((e) => e.id === live.id)) useAppStore.getState().notify(m.reason as string);
+      useLive.setState({ lobby: null, racing: [] });
+      break;
+    case 'raceOn':
+      useLive.setState({ lobby: null, racing: m.ids as string[] });
+      break;
+    case 'raceStart':
+      startRace(m);
+      break;
+    case 'raceGate':
+      onRaceGate(m);
+      break;
+    case 'raceSync':
+      // The relay did not count a gate: go back to its count, so the right gate lights up again.
+      if (race.active && typeof m.n === 'number' && m.n < race.passed) race.passed = m.n;
+      break;
+    case 'raceLeft': {
+      const v = useLive.getState().race;
+      if (v) useLive.setState({ race: { ...v, rows: v.rows.map((r) => (r.id === m.id ? { ...r, time: null, gates: -1 } : r)) } });
+      break;
+    }
+    case 'raceEnd':
+      endRace(m);
+      break;
     case 'pong':
       break;
   }
+}
+
+/* ------------------------------------------------------------------ arrivals */
+
+let greeted = false;
+const JOIN_SECONDS = 7;
+
+function noteJoin(card: RosterEntry) {
+  const at = now();
+  useLive.setState((s) => ({ joins: [...s.joins.filter((j) => j.id !== card.id), { id: card.id, name: card.name, at }].slice(-3) }));
+  audio.playJoin();
+  window.setTimeout(() => useLive.setState((s) => ({ joins: s.joins.filter((j) => j.at !== at) })), JOIN_SECONDS * 1000);
+}
+
+/* ------------------------------------------------------------------ races */
+
+/** Get out of anything that would get in the way of a race. */
+function clearStage() {
+  const s = useAppStore.getState();
+  if (s.phase === 'docked' || s.phase === 'orbiting') s.undock();
+  if (s.target) s.setTarget(null);
+  if (s.photoMode) s.setPhotoMode(false);
+  if (s.showLog) s.setShowLog(false);
+  if (s.showHelp) s.setShowHelp(false);
+  if (s.activeGame) s.setActiveGame(null);
+  if (s.activeEmbed) s.setActiveEmbed(null);
+  trialState.running = false;
+  trialState.next = 0;
+}
+
+function startRace(m: Msg) {
+  clearStage();
+  const t = now();
+  race.active = true;
+  race.goAt = t + (m.countdown as number);
+  race.endsAt = race.goAt + (m.seconds as number);
+  race.laps = m.laps as number;
+  race.gatesPerLap = m.gates as number;
+  race.passed = 0;
+  race.finished = false;
+  placeShip(m.grid as number[], m.face as number[]);
+  const entrants = m.entrants as RosterEntry[];
+  useLive.setState({
+    lobby: null,
+    showPanel: false,
+    invite: null,
+    race: {
+      goAt: race.goAt,
+      endsAt: race.endsAt,
+      laps: race.laps,
+      total: race.laps * race.gatesPerLap,
+      rows: entrants.map((e) => ({ id: e.id, name: e.name, gates: 0, time: null })),
+      result: null,
+    },
+  });
+  audio.playWarp(0.8);
+}
+
+function onRaceGate(m: Msg) {
+  const v = useLive.getState().race;
+  if (!v) return;
+  const id = m.id as string;
+  const rows = v.rows.map((r) => (r.id === id ? { ...r, gates: m.n as number, time: (m.time as number) ?? r.time, place: (m.place as number) ?? r.place } : r));
+  useLive.setState({ race: { ...v, rows } });
+  if (id === live.id && typeof m.place === 'number') {
+    race.finished = true;
+    const place = m.place as number;
+    useAppStore.getState().notify(place === 1 ? `You won the race in ${(m.time as number).toFixed(1)} s` : `Finished ${ordinal(place)} in ${(m.time as number).toFixed(1)} s`);
+    if (place === 1) audio.playArtifact();
+    else audio.playDock();
+  } else if (id !== live.id && typeof m.place === 'number' && m.place === 1) {
+    const name = v.rows.find((r) => r.id === id)?.name ?? 'A pilot';
+    useAppStore.getState().notify(`${name} won the race`);
+  }
+}
+
+function endRace(m: Msg) {
+  const v = useLive.getState().race;
+  race.active = false;
+  const results = (m.results as RaceRow[]).map((r, i) => ({ ...r, place: r.time !== null ? i + 1 : undefined }));
+  if (!v) return;
+  // Credits for a win against at least one other starter.
+  if (results[0]?.id === live.id && results[0].time !== null && results.length > 1) useAppStore.getState().addCredits(RACE_CREDITS);
+  useLive.setState({ race: { ...v, rows: results, result: results } });
+  window.setTimeout(() => {
+    if (useLive.getState().race?.result === results) useLive.setState({ race: null });
+  }, 8000);
+}
+
+export function ordinal(n: number) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
 /* ------------------------------------------------------------------ duels */
@@ -510,17 +713,8 @@ function placeShip(at: number[], face: number[]) {
 }
 
 function startDuel(m: Msg) {
-  const s = useAppStore.getState();
   // Clear the stage: a duel needs open flight.
-  if (s.phase === 'docked' || s.phase === 'orbiting') s.undock();
-  if (s.target) s.setTarget(null);
-  if (s.photoMode) s.setPhotoMode(false);
-  if (s.showLog) s.setShowLog(false);
-  if (s.showHelp) s.setShowHelp(false);
-  if (s.activeGame) s.setActiveGame(null);
-  if (s.activeEmbed) s.setActiveEmbed(null);
-  trialState.running = false;
-  trialState.next = 0;
+  clearStage();
 
   const foe = m.foe as RosterEntry;
   const t = now();
@@ -658,6 +852,24 @@ export const liveActions = {
   forfeit() {
     if (duel.active) connection.send({ t: 'forfeit' });
   },
+  /** Open a race lobby (or join the open one). */
+  openRace() {
+    connection.send({ t: 'raceOpen' });
+  },
+  joinRace() {
+    connection.send({ t: 'raceJoin' });
+  },
+  leaveRace() {
+    connection.send({ t: 'raceLeave' });
+    if (race.active) {
+      race.active = false;
+      useLive.setState({ race: null });
+    }
+  },
+  /** Tell the relay I passed my next gate (it checks where it last saw me). */
+  gate(n: number) {
+    connection.send({ t: 'gate', n });
+  },
   rename(name: string) {
     connection.send({ t: 'name', name });
   },
@@ -678,7 +890,7 @@ export const liveActions = {
   },
 };
 
-if (import.meta.env.DEV) Object.assign(window, { __live: live, __duel: duel, __useLive: useLive, __liveActions: liveActions });
+if (import.meta.env.DEV) Object.assign(window, { __live: live, __duel: duel, __race: race, __useLive: useLive, __liveActions: liveActions });
 
 /** The pilot the nose is pointed at (close and roughly ahead), for the "challenge" shortcut. */
 export function aimedPilot(maxRange = 120, cone = 0.22): RemotePilot | null {

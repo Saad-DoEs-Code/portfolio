@@ -5,6 +5,7 @@ import { useContent } from '@/store/useContent';
 import { shipState, worldPositions, cometState } from '@/store/shipState';
 import { useAppStore, useVisibleWorlds } from '@/store/useAppStore';
 import { cometOrbitPath } from '@/scene/Comet';
+import { DEEP_BODIES } from '@/data/deepSpace';
 
 const FWD = new THREE.Vector3(0, 0, -1);
 const tmp = new THREE.Vector3();
@@ -28,6 +29,8 @@ export interface Snap {
   warpCharge: number;
   warping: boolean;
   comet: { x: number; z: number; bearing: number; dist: number } | null;
+  /** The far bodies (black hole, pulsar, twin suns, wormhole). */
+  deep: WorldSnap[];
 }
 
 function snapshot(): Snap {
@@ -61,7 +64,14 @@ function snapshot(): Snap {
     const uz = dz / d;
     cm = { x: cp.x, z: cp.z, bearing: (Math.atan2(ux * rx + uz * rz, ux * fx + uz * fz) * 180) / Math.PI, dist: cp.distanceTo(p) };
   }
-  return { x: p.x, z: p.z, heading, worlds: ws, aimedWorld: shipState.aimedWorld, warpCharge: shipState.warpCharge, warping: shipState.warping, comet: cm };
+  const deep: WorldSnap[] = DEEP_BODIES.map((b) => {
+    const dx = b.position.x - p.x;
+    const dz = b.position.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const bearing = (Math.atan2((dx / d) * rx + (dz / d) * rz, (dx / d) * fx + (dz / d) * fz) * 180) / Math.PI;
+    return { id: b.id, name: b.name, color: b.color, x: b.position.x, z: b.position.z, bearing, dist: b.position.distanceTo(p) };
+  });
+  return { x: p.x, z: p.z, heading, worlds: ws, deep, aimedWorld: shipState.aimedWorld, warpCharge: shipState.warpCharge, warping: shipState.warping, comet: cm };
 }
 
 export function useInstruments(hz = 20) {
@@ -99,6 +109,14 @@ export function MiniMap({ snap }: { snap: Snap }) {
             {w.id === focus && <circle className="ring" cx={w.x} cy={w.z} r="6" />}
           </g>
         ))}
+        {snap.deep.map((b) => {
+          // Far beyond the map: pinned to its rim, in their direction from the sun.
+          const r = Math.hypot(b.x, b.z) || 1;
+          const inside = r < 92;
+          const x = inside ? b.x : (b.x / r) * 92;
+          const z = inside ? b.z : (b.z / r) * 92;
+          return <rect key={b.id} className="deep-pip" x={x - 2} y={z - 2} width="4" height="4" fill={b.color} transform={`rotate(45 ${x} ${z})`} />;
+        })}
         <polygon className="ship" points="0,-4.5 2.8,3.2 0,1.8 -2.8,3.2" transform={`translate(${snap.x.toFixed(1)} ${snap.z.toFixed(1)}) rotate(${snap.heading.toFixed(1)})`} />
       </svg>
     </div>
@@ -137,9 +155,10 @@ export function Compass({ snap }: { snap: Snap }) {
         ))}
         {(() => {
           // Label the active world first, then nearer ones; drop labels that would collide.
+          const base = [...snap.worlds, ...snap.deep];
           const entries = snap.comet
-            ? [...snap.worlds, { id: 'comet', name: cometName, color: 'var(--accent-2)', x: 0, z: 0, bearing: snap.comet.bearing, dist: snap.comet.dist }]
-            : snap.worlds;
+            ? [...base, { id: 'comet', name: cometName, color: 'var(--accent-2)', x: 0, z: 0, bearing: snap.comet.bearing, dist: snap.comet.dist }]
+            : base;
           const visible = entries
             .filter((w) => Math.abs(w.bearing) <= span)
             .map((w) => ({ ...w, x: cx + w.bearing * ppd, active: w.id === target || w.id === docked }))
@@ -223,7 +242,7 @@ export function Readouts({ snap }: { snap: Snap }) {
 
 /** Warp drive hint and charge bar, shown under the compass whenever a world is in the cone. */
 export function WarpIndicator({ snap, isTouch }: { snap: Snap; isTouch: boolean }) {
-  const name = snap.worlds.find((w) => w.id === snap.aimedWorld)?.name;
+  const name = (snap.worlds.find((w) => w.id === snap.aimedWorld) ?? snap.deep.find((w) => w.id === snap.aimedWorld))?.name;
   if (snap.warping) return <div className="warp-hint warping">warp in progress</div>;
   if (!name) return null;
   const blocks = 12;

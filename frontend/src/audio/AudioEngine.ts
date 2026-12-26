@@ -357,6 +357,219 @@ class AudioEngine {
   playLaunch() {
     this.chime([261.63, 329.63, 392, 523.25], 0.12, 0.08, 'triangle');
   }
+
+  /** Someone else just started flying: a soft two-note call. */
+  playJoin() {
+    this.chime([659.25, 987.77], 0.1, 0.05, 'sine');
+  }
+
+  /* ---------------------------------------------- Deep space ---------------------------------------------- */
+
+  private hazardNodes: {
+    rumble: GainNode;
+    rumbleFilter: BiquadFilterNode;
+    sub: OscillatorNode;
+    subGain: GainNode;
+    whine: OscillatorNode;
+    whineGain: GainNode;
+    crackle: GainNode;
+    roar: GainNode;
+    roarFilter: BiquadFilterNode;
+    shimmer: GainNode;
+  } | null = null;
+  private lastHazard = '';
+  private crackleTimer = 0;
+  private radiationLevel = 0;
+
+  /** Built on first use: rumble and whine (black hole), crackle (radiation), roar (heat), shimmer (wormhole). */
+  private buildHazards() {
+    const ctx = this.ctx!;
+    const noise = () => {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      n.loop = true;
+      n.start();
+      return n;
+    };
+    // Black hole: a deep rumble of low noise and a sub tone, with a thin whine that climbs as you fall.
+    const rumbleFilter = ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.value = 90;
+    const rumble = ContextGain(ctx, 0);
+    noise().connect(rumbleFilter).connect(rumble).connect(this.master!);
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = 32;
+    const subGain = ContextGain(ctx, 0);
+    sub.connect(subGain).connect(this.master!);
+    sub.start();
+    const whine = ctx.createOscillator();
+    whine.type = 'sine';
+    whine.frequency.value = 180;
+    const whineGain = ContextGain(ctx, 0);
+    whine.connect(whineGain).connect(this.master!);
+    whine.start();
+    // Heat: a roaring band of noise.
+    const roarFilter = ctx.createBiquadFilter();
+    roarFilter.type = 'bandpass';
+    roarFilter.frequency.value = 320;
+    roarFilter.Q.value = 0.6;
+    const roar = ContextGain(ctx, 0);
+    noise().connect(roarFilter).connect(roar).connect(this.master!);
+    // Wormhole: two detuned tones beating slowly against each other.
+    const shimmer = ContextGain(ctx, 0);
+    [392, 396.5, 587.3].forEach((f) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f;
+      o.connect(shimmer);
+      o.start();
+    });
+    shimmer.connect(this.master!);
+    // Radiation crackle goes through its own gain; clicks are scheduled in setHazard.
+    const crackle = ContextGain(ctx, 0.0);
+    crackle.connect(this.master!);
+    this.hazardNodes = { rumble, rumbleFilter, sub, subGain, whine, whineGain, crackle, roar, roarFilter, shimmer };
+  }
+
+  /** Continuous deep-space sound, each level 0..1. Cheap to call every frame. */
+  setHazard(tidal: number, radiation: number, heat: number, worm: number) {
+    if (!this.ctx) return;
+    const key = `${tidal.toFixed(2)}|${radiation.toFixed(2)}|${heat.toFixed(2)}|${worm.toFixed(2)}`;
+    if (key === this.lastHazard) return;
+    this.lastHazard = key;
+    if (!this.hazardNodes) {
+      if (tidal + radiation + heat + worm === 0) return;
+      this.buildHazards();
+    }
+    const h = this.hazardNodes!;
+    const t = this.ctx.currentTime;
+    h.rumble.gain.setTargetAtTime(tidal * 0.5, t, 0.2);
+    h.rumbleFilter.frequency.setTargetAtTime(70 + tidal * 160, t, 0.3);
+    h.subGain.gain.setTargetAtTime(tidal * 0.18, t, 0.2);
+    h.sub.frequency.setTargetAtTime(32 - tidal * 10, t, 0.4);
+    h.whineGain.gain.setTargetAtTime(tidal > 0.3 ? (tidal - 0.3) * 0.05 : 0, t, 0.3);
+    h.whine.frequency.setTargetAtTime(180 + tidal * tidal * 900, t, 0.4);
+    h.roar.gain.setTargetAtTime(heat * 0.28, t, 0.25);
+    h.roarFilter.frequency.setTargetAtTime(260 + heat * 700, t, 0.3);
+    h.shimmer.gain.setTargetAtTime(worm * 0.05, t, 0.3);
+    this.radiationLevel = radiation;
+    if (radiation > 0.02 && !this.crackleTimer) this.crackle();
+  }
+
+  /** Geiger-counter clicks, faster and louder with more radiation. */
+  private crackle() {
+    if (!this.ctx || !this.hazardNodes || this.radiationLevel <= 0.02) {
+      this.crackleTimer = 0;
+      return;
+    }
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 2500;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.12 * this.radiationLevel + 0.03, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    src.connect(hp).connect(g).connect(this.master!);
+    src.start(t, Math.random() * 1.5, 0.02);
+    const gap = (20 + Math.random() * 160) / (0.2 + this.radiationLevel * 3);
+    this.crackleTimer = window.setTimeout(() => this.crackle(), gap);
+  }
+
+  /** One pulsar beam sweeping past: a sharp tick with a short ring. */
+  pulsarTick(level = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(1800, t);
+    o.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.09 * Math.min(1.5, level), t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3200;
+    o.connect(lp).connect(g).connect(this.master!);
+    o.start(t);
+    o.stop(t + 0.2);
+  }
+
+  /** Thrown home by the wormhole: a rising swirl of tones. */
+  playWormhole() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [220, 330, 440].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 6, t + 1.4);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.06 / (i + 1), t + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      o.connect(g).connect(this.master!);
+      o.start(t);
+      o.stop(t + 1.7);
+    });
+  }
+
+  /**
+   * The end of a visit. Black hole: everything slides down into a sub-bass drone as time stretches,
+   * then silence. Pulsar: a burst of static and a zap. Star: a roaring burn.
+   */
+  playDeath(kind: 'blackhole' | 'pulsar' | 'binary' | 'wormhole') {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const noise = (filterType: BiquadFilterType, from: number, to: number, seconds: number, peak: number) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = filterType;
+      f.frequency.setValueAtTime(from, t);
+      f.frequency.exponentialRampToValueAtTime(to, t + seconds);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + seconds * 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+      src.connect(f).connect(g).connect(this.master!);
+      src.start(t);
+      src.stop(t + seconds + 0.1);
+    };
+    if (kind === 'blackhole') {
+      // Time dilation: a falling tone and a sweep that sinks below hearing.
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(220, t);
+      o.frequency.exponentialRampToValueAtTime(14, t + 3.2);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1800, t);
+      lp.frequency.exponentialRampToValueAtTime(60, t + 3.2);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.6);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 3.4);
+      o.connect(lp).connect(g).connect(this.master!);
+      o.start(t);
+      o.stop(t + 3.5);
+      noise('lowpass', 5000, 40, 3.2, 0.35);
+    } else if (kind === 'pulsar') {
+      noise('highpass', 1200, 6000, 0.9, 0.5);
+      noise('bandpass', 400, 80, 1.4, 0.4);
+    } else {
+      noise('bandpass', 200, 1800, 1.2, 0.55);
+      this.playExplosion();
+    }
+  }
 }
 
 function ContextGain(ctx: AudioContext, v: number) {

@@ -13,7 +13,9 @@ import { motion } from '@/store/layoutState';
 import { spawnLaser, collideAsteroids } from './Asteroids';
 import { ShipModel } from './ShipModel';
 import { spawnDuelBolt } from './LivePilots';
-import { duel, duelFrozen, liveActions } from '@/net/live';
+import { duel, duelFrozen, liveActions, race, raceFrozen, live } from '@/net/live';
+import { DEEP_BODIES, deepById, RESPAWN, WORMHOLE_EXIT, SPACE_BOUNDS } from '@/data/deepSpace';
+import { deepStep, hazard, resetHazard } from './deepPhysics';
 import { mouse, mouseSteering } from '@/store/mouseFlight';
 import { shotDirection } from './aim';
 
@@ -35,7 +37,6 @@ const ORIGIN = new THREE.Vector3();
 const MAX_SPEED = 26;
 const BOOST_SPEED = 52;
 const DRAG = 1.25;
-const BOUNDS = 160;
 const SHIP_RADIUS = 1.2;
 /** Seconds the ship circles a world before the datapad opens. */
 const ORBIT_SECONDS = 2.5;
@@ -56,6 +57,10 @@ const CAPTURE_IMMUNITY = 4;
 /** Warp: hold for this long while aimed at a world, then the jump takes this long. */
 const WARP_CHARGE_SECONDS = 2;
 const WARP_JUMP_SECONDS = 1.4;
+/** A jump out to the far bodies takes longer: they are hundreds of units away. */
+const WARP_DEEP_SECONDS = 2.6;
+/** How long a lost ship's last moments play before it starts again (the black hole takes its time). */
+const DEATH_SECONDS: Record<string, number> = { blackhole: 3.4, pulsar: 1.8, binary: 1.8 };
 /** Half-angle of the cone (radians) within which a world counts as "aimed at". */
 const WARP_CONE = 0.14;
 
@@ -144,6 +149,8 @@ export function Ship() {
   const shotSide = useRef(1);
   const warpStart = useRef(new THREE.Vector3());
   const nearWorlds = useRef(new Set<string>());
+  const warpSeconds = useRef(WARP_JUMP_SECONDS);
+  const deathFrom = useRef(new THREE.Vector3());
   const paint = paintById(useAppStore((st) => st.paint));
 
   /** Resolve the ship against the sun, every world and the asteroid belts. */
@@ -208,12 +215,26 @@ export function Ship() {
         best = w.id;
       }
     }
+    // The far bodies can be warped to as well (never in a race, a duel or the arena).
+    if (!race.active) {
+      for (const b of DEEP_BODIES) {
+        const to = tmpD.subVectors(b.position, pos);
+        const dist = to.length();
+        if (dist < b.arrive + 40) continue;
+        const angle = Math.acos(THREE.MathUtils.clamp(to.dot(fwd) / dist, -1, 1));
+        // Far away things look small, so the cone is a little wider for them.
+        if (angle < bestAngle * 1.3) {
+          bestAngle = angle / 1.3;
+          best = b.id;
+        }
+      }
+    }
     return best;
   };
 
   /** Charge the warp drive while Shift (or the touch button) is held on an aimed world. */
   const updateWarp = (pos: THREE.Vector3, fwd: THREE.Vector3, targetId: string | null, dt: number) => {
-    if (combat.active || duel.active) {
+    if (combat.active || duel.active || race.active || hazard.trapped) {
       shipState.aimedWorld = null;
       shipState.warpCharge = 0;
       audio.setWarpCharge(0);
@@ -231,8 +252,9 @@ export function Ship() {
       shipState.warpTarget = aimed;
       shipState.warpCharge = 0;
       warpStart.current.copy(pos);
+      warpSeconds.current = deepById[aimed] ? WARP_DEEP_SECONDS : WARP_JUMP_SECONDS;
       useAppStore.getState().setTarget(null);
-      audio.playWarp(WARP_JUMP_SECONDS);
+      audio.playWarp(warpSeconds.current);
     }
   };
 
@@ -286,7 +308,53 @@ export function Ship() {
 
     // Photo mode holds the ship still for its portrait; a destroyed ship (arena or duel) stays down,
     // and a duel's countdown holds both ships on their marks.
-    if (s.photoMode || (combat.active && combat.shipDown) || duelFrozen()) {
+    // A visit that is ending (fell into the black hole, fried, burned) plays out, then starts again.
+    if (hazard.dying) {
+      const d = hazard.dying;
+      const age = t - d.at;
+      const g = group.current;
+      const body = deepById[d.kind === 'blackhole' ? 'abyss' : d.kind === 'pulsar' ? 'lighthouse' : 'twins'];
+      if (d.kind === 'blackhole' && body) {
+        // Spiral in, faster and faster, stretched along the fall (spaghettification).
+        const k = Math.min(1, age / DEATH_SECONDS.blackhole);
+        const ang = k * k * 9;
+        const r = (1 - k) * deathFrom.current.distanceTo(body.position);
+        tmpB.subVectors(deathFrom.current, body.position).normalize();
+        tmpC.crossVectors(UP, tmpB).normalize();
+        pos.copy(body.position).addScaledVector(tmpB, r * Math.cos(ang)).addScaledVector(tmpC, r * Math.sin(ang));
+        lookQuat(pos, body.position, tmpQ);
+        q.slerp(tmpQ, 1 - Math.exp(-3 * dt));
+        if (g) {
+          g.visible = true;
+          g.position.copy(pos);
+          g.quaternion.copy(q);
+          g.scale.set(shipState.scale * (1 - k * 0.8), shipState.scale * (1 - k * 0.8), shipState.scale * (1 + k * 5));
+        }
+        shipState.speed = 40 + k * 900;
+      } else if (g) {
+        g.visible = false;
+        shipState.speed = 0;
+      }
+      vel.set(0, 0, 0);
+      shipState.boosting = false;
+      audio.setThrottle(0.05, false);
+      input.lookDX = input.lookDY = 0;
+      if (age >= (DEATH_SECONDS[d.kind] ?? 2)) {
+        // Back to the start, as on the first flight.
+        pos.copy(RESPAWN);
+        lookQuat(pos, ORIGIN, q);
+        shipState.speed = 0;
+        resetHazard();
+        nearWorlds.current.clear();
+        immuneUntil.current = t + CAPTURE_IMMUNITY;
+        useAppStore.getState().notify('Ship lost. Back at the start');
+        audio.playWarp(0.6);
+        if (g) g.scale.setScalar(shipState.scale);
+      }
+      return;
+    }
+
+    if (s.photoMode || (combat.active && combat.shipDown) || duelFrozen() || raceFrozen()) {
       if (group.current) group.current.visible = !(combat.active && combat.shipDown) && !(duel.active && duel.downUntil > 0);
       vel.set(0, 0, 0);
       shipState.speed = 0;
@@ -307,6 +375,26 @@ export function Ship() {
       pos.set(Math.sin(t * 0.1) * 2, 4 + Math.sin(t * 0.3) * 0.4, 42);
       lookQuat(pos, tmpB.set(0, 0, 0), q);
       input.lookDX = input.lookDY = 0;
+    } else if (shipState.warping && shipState.warpTarget && deepById[shipState.warpTarget]) {
+      // Warp out to a far body: stop at a safe distance, facing it.
+      const b = deepById[shipState.warpTarget];
+      shipState.warpT = Math.min(1, shipState.warpT + dt / warpSeconds.current);
+      const e = easeInOutCubic(shipState.warpT);
+      const end = tmpB.subVectors(warpStart.current, b.position).normalize().multiplyScalar(b.arrive).add(b.position);
+      pos.lerpVectors(warpStart.current, end, e);
+      lookQuat(pos, b.position, tmpQ);
+      q.slerp(tmpQ, 1 - Math.exp(-4 * dt));
+      vel.set(0, 0, 0);
+      shipState.speed = 900 * Math.sin(shipState.warpT * Math.PI);
+      if (!motion.reduced) shipState.shake = Math.max(shipState.shake, 0.18 * Math.sin(shipState.warpT * Math.PI));
+      throttle = 1;
+      input.lookDX = input.lookDY = 0;
+      if (shipState.warpT >= 1) {
+        shipState.warping = false;
+        shipState.warpTarget = null;
+        vel.copy(FWD).applyQuaternion(q).multiplyScalar(6);
+        s.notify(`Arrived at ${b.name}`);
+      }
     } else if (shipState.warping && shipState.warpTarget && worldPositions.has(shipState.warpTarget)) {
       // Warp jump: a smooth, very fast slide from where we were to just outside the target's orbit.
       const w = worldsById[shipState.warpTarget];
@@ -499,18 +587,41 @@ export function Ship() {
       tmpC.copy(vel).addScaledVector(fwd, -along).multiplyScalar(1 - Math.exp(-LATERAL_GRIP * dt));
       vel.sub(tmpC);
       // Not in a duel, a ring trial or the arena, where it would change the rules mid-run.
-      if (!duel.active && !trialState.running && !combat.active && !useArena.getState().inArena) addGravity(pos, vel, dt);
+      const free = !duel.active && !trialState.running && !race.active && !combat.active && !useArena.getState().inArena;
+      if (free) addGravity(pos, vel, dt);
+      // The far bodies have their own physics, and can end the visit.
+      const deep = free ? deepStep(pos, vel, dt) : null;
       pos.addScaledVector(vel, dt);
       collide(pos, vel, t, null);
       shipState.speed = vel.length();
       shipState.boosting = boost;
       throttle = 0.12 + Math.max(0, forward) * (boost ? 1 : 0.65);
 
-      // Soft outer boundary: stay in the system.
+      // Outer boundary, well beyond the far bodies.
       const d = pos.length();
-      if (d > BOUNDS) {
-        pos.multiplyScalar(BOUNDS / d);
+      if (d > SPACE_BOUNDS) {
+        pos.multiplyScalar(SPACE_BOUNDS / d);
         vel.multiplyScalar(0.5);
+      }
+
+      if (deep === 'wormhole') {
+        // Thrown home: out above the inner system, still moving.
+        pos.copy(WORMHOLE_EXIT);
+        lookQuat(pos, ORIGIN, q);
+        vel.copy(FWD).applyQuaternion(q).multiplyScalar(18);
+        hazard.wormAt = t;
+        hazard.worm = 0;
+        immuneUntil.current = t + CAPTURE_IMMUNITY;
+        audio.playWormhole();
+        s.notify('The wormhole threw you back home.');
+      } else if (deep) {
+        hazard.dying = { ...deep, at: t };
+        deathFrom.current.copy(pos);
+        if (deep.kind !== 'blackhole') {
+          live.booms.push(pos.clone());
+        }
+        audio.playDeath(deep.kind);
+        if (!motion.reduced) shipState.shake = 1;
       }
 
       flybys(pos);

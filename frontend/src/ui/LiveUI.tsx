@@ -4,6 +4,7 @@ import { connection, duel, live, liveActions, now, pilotStatus, aimedPilot, useL
 import { useAppStore } from '@/store/useAppStore';
 import { paintById } from '@/store/progress';
 import { shipState } from '@/store/shipState';
+import { RaceLobbyCard, RaceHUD, JoinCards } from './RaceUI';
 
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{1,15}$/;
 
@@ -65,6 +66,9 @@ function PilotsPanel() {
   const inDuel = useLive((s) => !!s.duel && !s.duel.result);
   const myName = useLive((s) => s.myName);
   const ladder = useLive((s) => s.ladder);
+  const lobby = useLive((s) => s.lobby);
+  const racing = useLive((s) => s.racing);
+  const inRace = useLive((s) => !!s.race && !s.race.result);
   const isTouch = useAppStore((s) => s.isTouch);
   const setEnabled = useLive((s) => s.setEnabled);
   const setShow = useLive((s) => s.setShowPanel);
@@ -112,7 +116,7 @@ function PilotsPanel() {
               {roster.map((r) => {
                 const p = live.pilots.get(r.id);
                 const st = p ? pilotStatus(p) : 'busy';
-                const busy = dueling.includes(r.id) ? 'in a duel' : st === 'busy' ? 'busy' : st === 'docked' ? 'docked' : null;
+                const busy = dueling.includes(r.id) ? 'in a duel' : racing.includes(r.id) ? 'racing' : st === 'busy' ? 'busy' : st === 'docked' ? 'docked' : null;
                 const dist = p?.visible ? `${Math.round(p.pos.distanceTo(shipState.position))} m` : '';
                 const waiting = outgoing?.to === r.id;
                 return (
@@ -124,7 +128,7 @@ function PilotsPanel() {
                     </span>
                     <button
                       className="btn small"
-                      disabled={inDuel || !!outgoing || busy === 'in a duel' || busy === 'busy'}
+                      disabled={inDuel || inRace || !!outgoing || busy === 'in a duel' || busy === 'racing' || busy === 'busy'}
                       onClick={() => liveActions.challenge(r.id)}
                     >
                       {waiting ? 'Waiting…' : 'Duel'}
@@ -134,6 +138,23 @@ function PilotsPanel() {
               })}
             </ul>
           )}
+          <div className="race-start">
+            <span className="label">Race</span>
+            <p>
+              {lobby
+                ? `${lobby.hostName}'s race starts soon.`
+                : racing.length
+                  ? 'A race is on right now.'
+                  : `${roster.length ? 'Everyone here gets an invite.' : 'Open one and anyone who arrives can join.'} 2 laps round the system, through the gates.`}
+            </p>
+            <button
+              className="btn small primary"
+              disabled={inDuel || inRace || racing.length > 0 || !!lobby?.entrants.some((e) => e.id === useLive.getState().myId)}
+              onClick={lobby ? liveActions.joinRace : liveActions.openRace}
+            >
+              {lobby ? 'Join the race' : 'Start a race'}
+            </button>
+          </div>
           <div className="say" role="group" aria-label="Quick messages to everyone here">
             <span className="label">Say{isTouch ? '' : ' (1–4)'}</span>
             {EMOTES.map((text, i) => (
@@ -164,7 +185,7 @@ function PilotsPanel() {
         Fly with other visitors
       </label>
       <p className="privacy-note">
-        Others see your ship, callsign, shots and quick messages while you fly. Duel wins are listed by callsign.
+        Others see your ship, callsign, shots and quick messages while you fly. Duel wins and race results are shown by callsign.
         Flight paths are kept without names, to replay as echoes.
       </p>
     </div>
@@ -428,6 +449,8 @@ export function LiveOverlay() {
         <div className="live-layer">
           {show && <PilotsPanel />}
           <InviteCard />
+          <RaceLobbyCard />
+          <JoinCards />
         </div>,
         document.body,
       )}
@@ -435,6 +458,7 @@ export function LiveOverlay() {
       <FollowMarker />
       <MySay />
       <DuelHUD />
+      <RaceHUD />
     </>
   );
 }

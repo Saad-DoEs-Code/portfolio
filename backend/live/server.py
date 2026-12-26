@@ -7,6 +7,8 @@ is a short list of recent anonymous flight paths, replayed as "echo" ships when 
 
 Trust model: visitors are anonymous. The relay validates every message, caps sizes and rates, and
 decides duel hits itself from the positions it has seen, so a modified client cannot deal damage.
+Races work the same way: a gate only counts if the relay saw the ship near it, in order, and no
+faster than a ship can fly there.
 """
 from __future__ import annotations
 
@@ -46,7 +48,8 @@ IDLE_SECONDS = 45
 SNAPSHOT_SECONDS = 0.1
 TICK_SECONDS = 1 / 30
 SLOW_CLIENT_BYTES = 256 * 1024
-WORLD_LIMIT = 400.0
+# The far bodies (black hole, pulsar, wormhole) sit up to about 1,000 out; ships may roam to 1,350.
+WORLD_LIMIT = 1500.0
 
 # Duels
 HULL = 100
@@ -67,6 +70,34 @@ CHALLENGE_COOLDOWN = 4.0
 INTERP_DELAY = 0.15
 MAX_REWIND = 0.4
 DUEL_ALTITUDE = 14.0
+
+# Races: one per room. Someone opens a lobby, others join, and it starts when the lobby closes.
+# Gate centres must match frontend/src/data/raceCourse.ts.
+RACE_GATES = [
+    (0.0, 16.0, 75.0),
+    (-60.0, 22.0, 110.0),
+    (-130.0, 30.0, 80.0),
+    (-150.0, 18.0, 0.0),
+    (-51.0, 1.0, -51.0),
+    (0.0, 20.0, -120.0),
+    (90.0, 40.0, -110.0),
+    (150.0, 25.0, -30.0),
+    (120.0, 10.0, 50.0),
+    (60.0, 14.0, 95.0),
+]
+RACE_LAPS = 2
+RACE_LOBBY_SECONDS = 20.0
+RACE_COUNTDOWN = 4.0
+RACE_SECONDS = 240.0
+RACE_MIN = 2
+RACE_MAX = 8
+# A gate counts if the relay last saw the ship this close to its centre (ring radius 5, plus slack
+# for the 10 Hz position updates at racing speed).
+RACE_TOLERANCE = 16.0
+# Faster than any ship can fly between gates (boost is about 52) means a forged message.
+RACE_MAX_SPEED = 95.0
+# Start grid: rows of two behind the first gate, facing the second.
+RACE_GRID_GAP = 6.0
 
 # Echoes (recorded flight paths)
 ECHO_SAMPLE_SECONDS = 0.5
@@ -155,6 +186,46 @@ class Duel:
 
 
 @dataclass(eq=False)
+class Race:
+    room: "Room"
+    host: "Pilot"
+    closes_at: float
+    entrants: dict[str, "Pilot"] = field(default_factory=dict)
+    state: str = "lobby"  # lobby, running, over
+    go_at: float = 0.0
+    ends_at: float = 0.0
+    # pilot id -> gates passed so far (0 at the start line), and when the last one was passed
+    passed: dict[str, int] = field(default_factory=dict)
+    passed_at: dict[str, float] = field(default_factory=dict)
+    finished: list[tuple[str, str, float]] = field(default_factory=list)
+    names: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def total(self) -> int:
+        return len(RACE_GATES) * RACE_LAPS
+
+    def lobby(self, now: float) -> dict:
+        return {
+            "t": "raceLobby",
+            "host": self.host.id,
+            "hostName": self.host.name,
+            "entrants": [p.card() for p in self.entrants.values()],
+            "closes": round(max(0.0, self.closes_at - now), 2),
+            "laps": RACE_LAPS,
+            "max": RACE_MAX,
+        }
+
+    def standings(self) -> list[dict]:
+        done = {pid: (i, t) for i, (pid, _, t) in enumerate(self.finished)}
+        rows = []
+        for pid, name in self.names.items():
+            place = done.get(pid)
+            rows.append({"id": pid, "name": name, "gates": self.passed.get(pid, 0), "time": round(place[1], 2) if place else None})
+        rows.sort(key=lambda r: (r["time"] is None, r["time"] or 0, -r["gates"], self.passed_at.get(r["id"], 0)))
+        return rows
+
+
+@dataclass(eq=False)
 class Pilot:
     ws: ServerConnection
     id: str
@@ -174,6 +245,7 @@ class Pilot:
     last_fire: float = 0.0
     last_challenge: float = 0.0
     duel: Duel | None = None
+    race: Race | None = None
     echo: list[list[float]] = field(default_factory=list)
     echo_at: float = 0.0
     last_emote: float = 0.0
@@ -210,6 +282,7 @@ class Pilot:
 class Room:
     id: int
     pilots: dict[str, Pilot] = field(default_factory=dict)
+    race: Race | None = None
 
     def others(self, me: Pilot) -> list[Pilot]:
         return [p for p in self.pilots.values() if p is not me]
@@ -400,6 +473,10 @@ class LiveServer:
             "ladder": self.ladder.top(),
             "rules": {"hull": HULL, "damage": DAMAGE, "kos": KOS_TO_WIN, "seconds": DUEL_SECONDS, "boltSpeed": BOLT_SPEED},
         })
+        if room.race and room.race.state == "lobby":
+            me.send(room.race.lobby(time.monotonic()))
+        elif room.race and room.race.state == "running":
+            me.send({"t": "raceOn", "ids": list(room.race.names)})
         room.broadcast({"t": "join", **me.card()}, skip=me)
         log.info("pilot %s joined room %s (%d online)", pid, room.id, len(self.pilots))
 
@@ -433,6 +510,8 @@ class LiveServer:
             return
         if me.duel and not me.duel.over:
             self.end_duel(me.duel, winner=me.duel.other(me), reason="left")
+        if me.race:
+            self.leave_race(me, time.monotonic())
         self.invites.pop(me.id, None)
         for target, (challenger, _) in list(self.invites.items()):
             if challenger is me:
@@ -487,6 +566,18 @@ class LiveServer:
             if now - me.last_emote >= EMOTE_INTERVAL and me.room:
                 me.last_emote = now
                 me.room.broadcast({"t": "emote", "id": me.id, "e": e}, skip=me)
+        elif kind == "raceOpen":
+            self.open_race(me, now)
+        elif kind == "raceJoin":
+            self.join_race(me, now)
+        elif kind == "raceLeave":
+            if me.race:
+                self.leave_race(me, now)
+        elif kind == "gate":
+            n = msg.get("n")
+            if not isinstance(n, int) or isinstance(n, bool) or not 0 < n <= len(RACE_GATES) * RACE_LAPS:
+                raise Reject("bad gate")
+            self.on_gate(me, n, now)
         elif kind == "ping":
             me.send({"t": "pong", "n": msg.get("n") if isinstance(msg.get("n"), int) else 0})
         else:
@@ -543,6 +634,8 @@ class LiveServer:
             return fail("That pilot has left.")
         if me.duel or target.duel:
             return fail("That pilot is already in a duel." if target.duel else "Finish your duel first.")
+        if me.race or target.race:
+            return fail("That pilot is in a race." if target.race else "Finish your race first.")
         if target.flags & FLAG_AWAY:
             return fail("That pilot is busy right now.")
         if now - me.last_challenge < CHALLENGE_COOLDOWN:
@@ -560,7 +653,7 @@ class LiveServer:
             me.send({"t": "challengeFailed", "to": challenger_id, "reason": "That challenge has expired."})
             return
         other = invite[0]
-        if other.id not in self.pilots or other.duel or me.duel:
+        if other.id not in self.pilots or other.duel or me.duel or other.race or me.race:
             me.send({"t": "challengeFailed", "to": challenger_id, "reason": "That pilot is no longer free."})
             return
         self.start_duel(other, me, now)
@@ -694,6 +787,152 @@ class LiveServer:
         if duel.kos[shooter.id] >= KOS_TO_WIN:
             self.end_duel(duel, winner=shooter, reason="score")
 
+    # ------------------------------------------------------------------ races
+
+    def open_race(self, me: Pilot, now: float) -> None:
+        room = me.room
+        if room is None:
+            return
+        if me.duel:
+            return me.send({"t": "raceFailed", "reason": "Finish your duel first."})
+        if room.race:
+            if room.race.state == "lobby":
+                return self.join_race(me, now)
+            return me.send({"t": "raceFailed", "reason": "A race is already on. Wait for it to finish."})
+        race = Race(room=room, host=me, closes_at=now + RACE_LOBBY_SECONDS)
+        room.race = race
+        race.entrants[me.id] = me
+        me.race = race
+        room.broadcast(race.lobby(now))
+
+    def join_race(self, me: Pilot, now: float) -> None:
+        race = me.room.race if me.room else None
+        if not race or race.state != "lobby":
+            return me.send({"t": "raceFailed", "reason": "That race has already started."})
+        if me.duel:
+            return me.send({"t": "raceFailed", "reason": "Finish your duel first."})
+        if me.id in race.entrants:
+            return
+        if len(race.entrants) >= RACE_MAX:
+            return me.send({"t": "raceFailed", "reason": "That race is full."})
+        race.entrants[me.id] = me
+        me.race = race
+        race.room.broadcast(race.lobby(now))
+
+    def leave_race(self, me: Pilot, now: float) -> None:
+        race = me.race
+        me.race = None
+        if not race:
+            return
+        race.entrants.pop(me.id, None)
+        if race.state == "lobby":
+            if not race.entrants:
+                self.cancel_race(race, "Everyone left the race.")
+            else:
+                if race.host is me:
+                    race.host = next(iter(race.entrants.values()))
+                race.room.broadcast(race.lobby(now))
+        elif race.state == "running":
+            # Still listed in the results, as did-not-finish.
+            for p in race.entrants.values():
+                p.send({"t": "raceLeft", "id": me.id})
+            if not race.entrants or all(pid in {f[0] for f in race.finished} for pid in race.entrants):
+                self.end_race(race)
+
+    def cancel_race(self, race: Race, reason: str) -> None:
+        race.state = "over"
+        for p in race.entrants.values():
+            p.race = None
+        if race.room.race is race:
+            race.room.race = None
+        race.room.broadcast({"t": "raceOff", "reason": reason})
+
+    def start_race(self, race: Race, now: float) -> None:
+        race.state = "running"
+        race.go_at = now + RACE_COUNTDOWN
+        race.ends_at = race.go_at + RACE_SECONDS
+        first, second = RACE_GATES[0], RACE_GATES[1]
+        # Line up behind the first gate, facing along the first leg.
+        dx, dz = second[0] - first[0], second[2] - first[2]
+        length = math.hypot(dx, dz) or 1.0
+        fx, fz = dx / length, dz / length
+        rx, rz = -fz, fx
+        entrants = list(race.entrants.values())
+        for i, p in enumerate(entrants):
+            row, col = divmod(i, 2)
+            back = 10 + row * RACE_GRID_GAP
+            side = (col - 0.5) * RACE_GRID_GAP
+            spot = [first[0] - fx * back + rx * side, first[1], first[2] - fz * back + rz * side]
+            face = [spot[0] + fx * 50, spot[1], spot[2] + fz * 50]
+            race.passed[p.id] = 0
+            race.passed_at[p.id] = race.go_at
+            race.names[p.id] = p.name
+            p.history.clear()
+            p.send({
+                "t": "raceStart",
+                "grid": [round(x, 2) for x in spot],
+                "face": [round(x, 2) for x in face],
+                "countdown": RACE_COUNTDOWN,
+                "seconds": RACE_SECONDS,
+                "laps": RACE_LAPS,
+                "gates": len(RACE_GATES),
+                "entrants": [q.card() for q in entrants],
+            })
+        race.room.broadcast({"t": "raceOn", "ids": [p.id for p in entrants]})
+
+    def on_gate(self, me: Pilot, n: int, now: float) -> None:
+        race = me.race
+        if not race or race.state != "running" or now < race.go_at or me.pos is None:
+            return
+        done = race.passed.get(me.id, 0)
+        gate = RACE_GATES[n % len(RACE_GATES)]
+        prev = RACE_GATES[done % len(RACE_GATES)]
+        if (
+            n != done + 1
+            or math.dist(me.pos, gate) > RACE_TOLERANCE
+            or now - race.passed_at.get(me.id, race.go_at) < math.dist(prev, gate) / RACE_MAX_SPEED
+        ):
+            # Not counted: tell the racer where the relay has them, so the screen does not run ahead.
+            me.send({"t": "raceSync", "n": done})
+            return
+        race.passed[me.id] = n
+        race.passed_at[me.id] = now
+        msg: dict = {"t": "raceGate", "id": me.id, "n": n}
+        if n == race.total:
+            elapsed = now - race.go_at
+            race.finished.append((me.id, me.name, elapsed))
+            msg["place"] = len(race.finished)
+            msg["time"] = round(elapsed, 2)
+        for p in race.entrants.values():
+            p.send(msg)
+        if all(pid in {f[0] for f in race.finished} for pid in race.entrants):
+            self.end_race(race)
+
+    def end_race(self, race: Race) -> None:
+        if race.state == "over":
+            return
+        race.state = "over"
+        msg = {"t": "raceEnd", "results": race.standings(), "total": race.total}
+        for p in race.entrants.values():
+            p.race = None
+            p.send(msg)
+        if race.room.race is race:
+            race.room.race = None
+        race.room.broadcast({"t": "raceOff", "reason": ""})
+
+    def step_races(self, now: float) -> None:
+        for room in self.rooms:
+            race = room.race
+            if not race:
+                continue
+            if race.state == "lobby" and now >= race.closes_at:
+                if len(race.entrants) >= RACE_MIN:
+                    self.start_race(race, now)
+                else:
+                    self.cancel_race(race, "No one else joined the race this time.")
+            elif race.state == "running" and now >= race.ends_at:
+                self.end_race(race)
+
     # ------------------------------------------------------------------ loop
 
     async def tick(self) -> None:
@@ -712,6 +951,7 @@ class LiveServer:
                     last_snapshot = now
                     self.snapshots()
                     self.housekeeping(now)
+                    self.step_races(now)
                 if now - last_save > 30:
                     last_save = now
                     self.echoes.save()

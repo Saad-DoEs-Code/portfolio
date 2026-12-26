@@ -39,6 +39,10 @@ export function useKeyboard() {
         else liveActions.decline();
         return;
       }
+      if (e.code === 'KeyJ' && lv.lobby && lv.myId && !lv.lobby.entrants.some((p) => p.id === lv.myId)) {
+        liveActions.joinRace();
+        return;
+      }
       if (e.code === 'KeyO' && launched && !arena.inArena && !s.photoMode) {
         lv.setShowPanel(!lv.showPanel);
         if (!lv.showPanel) s.setShowHelp(false);

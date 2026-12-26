@@ -116,7 +116,8 @@ One small Ubuntu VPS with nginx, gunicorn and a free HTTPS certificate. Step by 
 | W / S | Thrust / brake |
 | A / D, mouse drag | Yaw and look around |
 | Arrow keys | Pitch |
-| Shift | Boost |
+| Shift | Boost; hold while aimed at a world or far body to warp |
+| O, J | Pilots panel (start a race there), join a race |
 | Space | Fire |
 | Esc | Cancel autopilot, undock, close |
 | H, M | Help, mute |
@@ -154,6 +155,30 @@ seconds of immunity so the same world does not pull you straight back.
 - **Quick messages**: keys 1 to 4 (or the Say buttons in the pilots panel) send Hello, Follow me, Nice
   flying or Good game. "Follow me" points everyone else to you for ten seconds. A fixed list, so there is
   no free text to moderate.
+- **Deep space**: four bodies far beyond the planets, 700 to 1,000 units out, on the compass and the
+  map's rim, with name labels in the sky. Aim at one and hold Shift (or Warp) to jump out to a safe
+  distance. Each has its own physics and sound (all in `frontend/src/scene/deepPhysics.ts`, positions in
+  `frontend/src/data/deepSpace.ts`):
+  - *Abyss*, a black hole: inverse-square gravity with a slow swirl, the view stretching and darkening as
+    tides grow, and a point of no return (about 37 units) where full boost cannot climb out. Crossing the
+    horizon plays a slow fall with a sinking drone, then you start again at home.
+  - *Lighthouse*, a pulsar: two radiation beams sweep round; each pass that catches you adds to a dose
+    meter (with Geiger clicks and a tick per sweep). Too much and the hull is fried.
+  - *Twin Suns*, binary stars: two pulls at once, and hull heat that builds near either star.
+  - *Wormhole*: fly into the bright middle and it throws you back home.
+  The sun and planets keep their gentle rules. Space now runs out at 1,350 units from the sun.
+- **Races**: anyone can start one from the pilots panel (O). Everyone in the system gets an invite card
+  (J joins); after 20 seconds the racers line up on a grid and fly 2 laps through 10 gates round the
+  inner system, with lap, gate, time, position and an arrow to the next gate. The relay counts a gate
+  only if it saw the ship near it, in order, and no faster than a ship can fly, so results cannot be
+  forged. 30 credits for a win against at least one other racer.
+- **Arrival notices**: when someone joins the system, everyone already flying gets a card ("Bravo joined
+  the system") with a quick Hello and Race button; a new arrival is told how many pilots are already here.
+- **First flight guide**: four short steps on the first visit (arrive, read, undock, fly), skippable,
+  shown once per browser. The world list tracks how many of the seven worlds you have visited and offers
+  the next one.
+- **Quick read**: a plain-page version of the whole portfolio from the launch screen. A link ending in
+  `?read` opens it directly, which is handy for a CV.
 - Progress (fragments, unlock, golden core, comet, score) is saved in the browser's local storage.
 
 ## How it is built

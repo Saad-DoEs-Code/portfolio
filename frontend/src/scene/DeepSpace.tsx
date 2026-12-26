@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Billboard } from '@react-three/drei';
+import { Billboard, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useAppStore } from '@/store/useAppStore';
 import { motion } from '@/store/layoutState';
 import { noiseGLSL } from './shaders/noise';
 import { glowTexture } from './textures';
 import { skyState } from './Sky';
+import { DEEP_BODIES, deepById, deepState, type DeepBody } from '@/data/deepSpace';
+import { shipState } from '@/store/shipState';
+import { hazard } from './deepPhysics';
 
 /*
- * Deep space: landmarks far beyond the orbits, 700 to 1,000 units out, so they read as scenery
- * rather than places to fly to. Nebula clouds are painted once into textures at load; galaxies are
+ * Deep space: landmarks far beyond the orbits, 700 to 1,000 units out. The black hole, pulsar, twin
+ * suns and wormhole can be flown (or warped) to, and have their own physics (scene/deepPhysics.ts);
+ * nebulae and galaxies are scenery. Nebula clouds are painted once into textures at load; galaxies are
  * point clouds; only the black hole runs a shader every frame, and only where it covers the screen.
  */
 
@@ -429,6 +433,7 @@ void main() {
 function Pulsar({ position }: { position: [number, number, number] }) {
   const tex = useMemo(() => glowTexture(), []);
   const spinner = useRef<THREE.Group>(null);
+  const beams = useRef<THREE.Group>(null);
   const core = useRef<THREE.Sprite>(null);
   const material = useMemo(
     () =>
@@ -448,6 +453,9 @@ function Pulsar({ position }: { position: [number, number, number] }) {
     if (!spinner.current) return;
     const speed = motion.reduced ? 0.15 : 2.2;
     spinner.current.rotation.y += Math.min(dt, 0.05) * speed;
+    deepState.pulsarSpin = speed;
+    // Tell the physics where the beams point (last frame's matrix is close enough).
+    if (beams.current) deepState.beamAxis.set(0, 1, 0).transformDirection(beams.current.matrixWorld);
     // The core flashes when a beam points our way.
     if (core.current) {
       const flash = Math.pow(Math.abs(Math.cos(spinner.current.rotation.y)), 24);
@@ -459,7 +467,7 @@ function Pulsar({ position }: { position: [number, number, number] }) {
   return (
     <group position={position} rotation={[0.5, 0, 0.35]}>
       <group ref={spinner}>
-        <group rotation={[0, 0, 0.42]}>
+        <group ref={beams} rotation={[0, 0, 0.42]}>
           {[1, -1].map((dir) => (
             <mesh key={dir} material={material} position={[0, (dir * BEAM) / 2, 0]} rotation={[dir > 0 ? 0 : Math.PI, 0, 0]}>
               {/* The narrow bottom end sits at the star; the lower beam is flipped to match. */}
@@ -471,6 +479,11 @@ function Pulsar({ position }: { position: [number, number, number] }) {
       <sprite ref={core} scale={[30, 30, 1]}>
         <spriteMaterial map={tex} color="#d6f1ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </sprite>
+      {/* The neutron star itself: tiny, white hot. */}
+      <mesh>
+        <sphereGeometry args={[2.4, 24, 16]} />
+        <meshBasicMaterial color="#eef8ff" toneMapped={false} />
+      </mesh>
     </group>
   );
 }
@@ -479,18 +492,34 @@ function Pulsar({ position }: { position: [number, number, number] }) {
 function BinaryStars({ position }: { position: [number, number, number] }) {
   const tex = useMemo(() => glowTexture(), []);
   const pair = useRef<THREE.Group>(null);
+  const a = useRef<THREE.Group>(null);
+  const b = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     if (pair.current && !motion.reduced) pair.current.rotation.y += Math.min(dt, 0.05) * 0.12;
+    a.current?.getWorldPosition(deepState.stars[0]);
+    b.current?.getWorldPosition(deepState.stars[1]);
   });
   return (
     <group position={position} rotation={[0.35, 0, 0.2]}>
       <group ref={pair}>
-        <sprite position={[-14, 0, 0]} scale={[30, 30, 1]}>
-          <spriteMaterial map={tex} color="#bfe0ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
-        </sprite>
-        <sprite position={[22, 0, 0]} scale={[22, 22, 1]}>
-          <spriteMaterial map={tex} color="#ffb070" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
-        </sprite>
+        <group ref={a} position={[-14, 0, 0]}>
+          <sprite scale={[30, 30, 1]}>
+            <spriteMaterial map={tex} color="#bfe0ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+          </sprite>
+          <mesh>
+            <sphereGeometry args={[deepState.starRadius[0], 32, 20]} />
+            <meshBasicMaterial color="#e4f2ff" toneMapped={false} />
+          </mesh>
+        </group>
+        <group ref={b} position={[22, 0, 0]}>
+          <sprite scale={[22, 22, 1]}>
+            <spriteMaterial map={tex} color="#ffb070" transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+          </sprite>
+          <mesh>
+            <sphereGeometry args={[deepState.starRadius[1], 32, 20]} />
+            <meshBasicMaterial color="#ffd2a0" toneMapped={false} />
+          </mesh>
+        </group>
       </group>
       <sprite scale={[110, 70, 1]}>
         <spriteMaterial map={tex} color="#7f8fff" transparent opacity={0.12} depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -516,6 +545,93 @@ const CLOUDS: CloudSpec[] = [
   { position: [-640, 440, -40], size: 150, rotation: 0.3, opacity: 0.9, seed: 2.2, ring: true },
 ];
 
+/* ------------------------------------------- Wormhole ------------------------------------------- */
+
+const wormFragment = /* glsl */ `
+${noiseGLSL}
+uniform float uTime;
+varying vec2 vUv;
+void main() {
+  float r = length(vUv);
+  if (r > 1.0) discard;
+  float a = atan(vUv.y, vUv.x);
+  // Arms that wind tighter toward the throat and turn over time.
+  float twist = a + 3.2 / (r + 0.18) - uTime * 0.9;
+  float arms = 0.5 + 0.5 * sin(twist * 3.0);
+  float n = snoise(vec3(cos(twist) * r * 3.0, sin(twist) * r * 3.0, uTime * 0.2)) * 0.5 + 0.5;
+  float body = smoothstep(1.0, 0.35, r) * (0.35 + 0.65 * arms * n);
+  vec3 violet = vec3(0.62, 0.38, 1.0);
+  vec3 blue = vec3(0.25, 0.55, 1.0);
+  vec3 col = mix(blue, violet, arms) * body;
+  // The throat: light from somewhere else, bright and pale.
+  float throat = smoothstep(0.3, 0.0, r);
+  col += vec3(0.85, 0.9, 1.0) * throat * 1.4;
+  // A dark lip around the throat makes it read as a hole.
+  col *= 1.0 - 0.7 * smoothstep(0.12, 0.26, r) * smoothstep(0.42, 0.26, r);
+  float alpha = clamp(body + throat, 0.0, 1.0) * smoothstep(1.0, 0.8, r);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+function Wormhole({ body }: { body: DeepBody }) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: bhVertex,
+        fragmentShader: wormFragment,
+        uniforms: { uTime: { value: 0 } },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame((state) => {
+    material.uniforms.uTime.value = motion.reduced ? 0 : state.clock.elapsedTime;
+  });
+  const tex = useMemo(() => glowTexture(), []);
+  return (
+    <group position={body.position}>
+      <Billboard>
+        <mesh material={material}>
+          <planeGeometry args={[52, 52]} />
+        </mesh>
+      </Billboard>
+      <sprite scale={[110, 110, 1]}>
+        <spriteMaterial map={tex} color="#9a7bff" transparent opacity={0.25} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </sprite>
+    </group>
+  );
+}
+
+/* ------------------------------------------- Labels ------------------------------------------- */
+
+/** Name and distance over each far body, so they can be found from home. */
+function DeepLabel({ body }: { body: DeepBody }) {
+  const dist = useRef<HTMLSpanElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const last = useRef(0);
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (t - last.current < 0.25) return;
+    last.current = t;
+    const d = shipState.position.distanceTo(body.position);
+    if (dist.current) dist.current.textContent = `${Math.round(d)} km`;
+    // Hide once you are right there: the body speaks for itself.
+    if (wrap.current) wrap.current.style.opacity = d < body.arrive * 0.6 || hazard.dying ? '0' : '1';
+  });
+  const lift = body.kind === 'blackhole' ? 140 : body.kind === 'binary' ? 50 : body.kind === 'pulsar' ? 24 : 34;
+  return (
+    <Html position={[body.position.x, body.position.y + lift, body.position.z]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
+      <div className="deep-label" ref={wrap} style={{ '--c': body.color } as React.CSSProperties}>
+        <b>{body.name}</b>
+        <span ref={dist} />
+      </div>
+    </Html>
+  );
+}
+
 export function DeepSpace() {
   return (
     <group>
@@ -525,9 +641,13 @@ export function DeepSpace() {
       {GALAXIES.map((g) => (
         <Galaxy key={g.seed} {...g} />
       ))}
-      <BlackHole position={[-560, 150, -600]} size={260} />
-      <Pulsar position={[430, -170, -660]} />
-      <BinaryStars position={[-160, -330, -770]} />
+      <BlackHole position={deepById.abyss.position.toArray()} size={260} />
+      <Pulsar position={deepById.lighthouse.position.toArray()} />
+      <BinaryStars position={deepById.twins.position.toArray()} />
+      <Wormhole body={deepById.gate} />
+      {DEEP_BODIES.map((b) => (
+        <DeepLabel key={b.id} body={b} />
+      ))}
     </group>
   );
 }

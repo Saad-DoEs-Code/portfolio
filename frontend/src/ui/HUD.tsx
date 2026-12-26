@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Guide } from './Guide';
+import { DeepHUD } from './DeepHUD';
 import { finePointer, useMouseFlight } from '@/store/mouseFlight';
 import { controlsHelp, type SectionId } from '@/data/portfolio';
 import { useContent } from '@/store/useContent';
@@ -53,6 +54,7 @@ export function HUD() {
   const trialBest = useAppStore((s) => s.trialBest);
   const inArena = useArena((s) => s.inArena);
   const dueling = useLive((s) => !!s.duel && !s.duel.result);
+  const racing = useLive((s) => !!s.race && !s.race.result);
   const duelFoe = useLive((s) => s.duel?.foe.name);
   const showPilots = useLive((s) => s.showPanel);
   const visible = useVisibleWorlds();
@@ -86,6 +88,8 @@ export function HUD() {
   const dockedWorld = worlds.find((w) => w.id === docked);
   const status = dueling
     ? `Duel with ${duelFoe}`
+    : racing
+    ? 'Race: fly through the lit gates'
     : snap.warping
     ? 'warp jump'
     : dockedWorld
@@ -115,7 +119,7 @@ export function HUD() {
   };
 
   return (
-    <div className={`hud${showLog ? ' log-open' : ''}${dueling ? ' dueling' : ''}`}>
+    <div className={`hud${showLog ? ' log-open' : ''}${dueling || racing ? ' dueling' : ''}`}>
       <div className="hud-top">
         <div className="brand">
           <span className="name">{profile.name}</span>
@@ -194,6 +198,10 @@ export function HUD() {
             </tbody>
           </table>
           <p>Amber-veined rocks carry ore. Collect ten fragments. Something golden is hiding in the inner belt.</p>
+          <p>
+            Far out past the planets: a black hole, a pulsar, twin suns and a wormhole. Each pulls on your ship in its own way; get too close and
+            you start again from home. The wormhole is a shortcut back.
+          </p>
         </div>
       )}
 
@@ -251,6 +259,7 @@ export function HUD() {
 
       <div className="status-line">{status}</div>
       <Guide />
+      <DeepHUD />
       {toastEl}
 
       {isTouch && phase !== 'docked' && !showLog && <TouchControls canWarp={!!snap.aimedWorld && !snap.warping} />}

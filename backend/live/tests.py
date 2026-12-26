@@ -265,6 +265,97 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(w["echoes"]), 1)
 
 
+class RaceTests(RelayTests):
+    """Races reuse the relay fixture; the inherited relay tests are skipped here."""
+
+    def gate(self, n):
+        return list(live.RACE_GATES[n % len(live.RACE_GATES)])
+
+    @mock.patch.multiple(live, RACE_LOBBY_SECONDS=0.3, RACE_COUNTDOWN=0.05, RACE_MAX_SPEED=float("inf"))
+    async def test_full_race(self):
+        a, wa = await self.join("Alpha")
+        b, wb = await self.join("Bravo")
+        await a.send(t="raceOpen")
+        lobby = await b.expect("raceLobby")
+        self.assertEqual(lobby["hostName"], "Alpha")
+        await b.send(t="raceJoin")
+        await a.expect("raceLobby", where=lambda m: len(m["entrants"]) == 2)
+        start = await a.expect("raceStart")
+        await b.expect("raceStart")
+        self.assertEqual(start["laps"], live.RACE_LAPS)
+        self.assertEqual(len(start["entrants"]), 2)
+        await asyncio.sleep(0.1)  # countdown
+
+        total = len(live.RACE_GATES) * live.RACE_LAPS
+        # A gate out of order, or one the relay did not see the ship near, does not count.
+        await a.state(self.gate(2))
+        await a.send(t="gate", n=2)
+        await a.state([500, 0, 500])
+        await a.send(t="gate", n=1)
+        sync = await a.expect("raceSync")
+        self.assertEqual(sync["n"], 0)
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.live.rooms[0].race.passed[wa["id"]], 0)
+
+        for n in range(1, total + 1):
+            await a.state(self.gate(n))
+            await a.send(t="gate", n=n)
+            await asyncio.sleep(0.01)
+        finish = await b.expect("raceGate", where=lambda m: m["id"] == wa["id"] and m["n"] == total)
+        self.assertEqual(finish["place"], 1)
+        # Bravo gives up: the race ends with Alpha first and Bravo listed as not finishing.
+        await b.send(t="raceLeave")
+        end = await a.expect("raceEnd")
+        self.assertEqual(end["results"][0]["id"], wa["id"])
+        self.assertIsNotNone(end["results"][0]["time"])
+        self.assertIsNone(end["results"][1]["time"])
+        await a.expect("raceOff")
+        self.assertIsNone(self.live.rooms[0].race)
+
+    @mock.patch.multiple(live, RACE_LOBBY_SECONDS=0.3, RACE_COUNTDOWN=0.05)
+    async def test_too_fast_is_ignored(self):
+        a, wa = await self.join("Alpha")
+        b, _ = await self.join("Bravo")
+        await a.send(t="raceOpen")
+        await b.send(t="raceJoin")
+        await a.expect("raceStart")
+        await asyncio.sleep(0.1)
+        await a.state(self.gate(1))
+        await a.send(t="gate", n=1)  # 70 units in a tenth of a second
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.live.rooms[0].race.passed[wa["id"]], 0)
+
+    @mock.patch.multiple(live, RACE_LOBBY_SECONDS=0.2)
+    async def test_lobby_without_rivals_is_cancelled(self):
+        a, _ = await self.join("Alpha")
+        b, _ = await self.join("Bravo")
+        await a.send(t="raceOpen")
+        await b.expect("raceLobby")
+        off = await b.expect("raceOff")
+        self.assertIn("No one else", off["reason"])
+        self.assertIsNone(self.live.rooms[0].race)
+
+    async def test_racers_cannot_be_challenged(self):
+        a, _ = await self.join("Alpha")
+        b, wb = await self.join("Bravo")
+        await b.send(t="raceOpen")
+        await a.expect("raceLobby")
+        await a.send(t="challenge", to=wb["id"])
+        failed = await a.expect("challengeFailed")
+        self.assertIn("race", failed["reason"])
+
+    async def test_bad_gate_is_rejected(self):
+        a, _ = await self.join("Alpha")
+        await a.send(t="gate", n=999)
+        with self.assertRaises(ConnectionClosed):
+            for _ in range(5):
+                await asyncio.wait_for(a.ws.recv(), 2)
+
+
+for _name in [n for n in dir(RelayTests) if n.startswith("test_")]:
+    setattr(RaceTests, _name, None)
+
+
 class OriginTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.live = LiveServer(origins=["https://saadurrehman.tech"], trust_proxy=False, echo_file=None)
