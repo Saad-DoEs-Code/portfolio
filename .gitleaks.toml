@@ -1,0 +1,10 @@
+# Used by the "secrets" job in CI. All default rules stay on.
+[extend]
+useDefault = true
+
+# "import LinkedInExport, SourceSnapshot" looks like a LinkedIn client ID (14 characters after
+# the word LinkedIn). It is a Django model name in backend/cv/models.py.
+[allowlist]
+description = "SourceSnapshot model name"
+regexTarget = "secret"
+regexes = ['''^SourceSnapshot$''']
