@@ -103,6 +103,34 @@ The AI Lab world (Relay, sharing Forge's orbit) lists every published demo from 
 - **Embedded app**: any Gradio, Streamlit or Hugging Face Space URL, opened full screen.
   This is the quickest way to show projects from the LLM Engineering course as they are.
 
+## CV engine
+
+Quick read's CV tab (`/?read#cv`, or `/?read&role=Backend+Engineer#cv` to share a tailored one) and
+`/api/cv/pdf/?role=...` build the CV at request time, so it never needs rewriting by hand.
+
+- **Sources**: the admin (profile, experience, projects, skills, Arcade games) is the main record.
+  A **LinkedIn data export** fills gaps and adds positions, education, skills and certifications that are
+  missing. **GitHub** public repos and the public **itch.io** page are re-read every 6 hours
+  (`CV_REFRESH_HOURS`); a failed read keeps the last good copy. Repos and games already written up on the
+  site are not listed twice.
+- **Accounts**: taken from the GitHub and itch.io links in the site profile (admin → Site profile and
+  copy → social links, icon "itch.io"), or `GITHUB_USERNAME` / `ITCH_USERNAME` in `.env`. Set **Full
+  name** in the site profile for the CV heading.
+- **LinkedIn**: LinkedIn has no API for reading your own profile and blocks scraping, so upload the
+  export instead: on LinkedIn, Me → Settings & Privacy → Data privacy → Get a copy of your data. Upload the
+  zip in admin → CV engine → LinkedIn exports. Only CV fields are kept; the zip (which also holds
+  messages and contacts) is never saved. Upload a new one whenever your LinkedIn changes.
+- **Roles**: a typed role is matched to a profile (backend, game, AI, automation, full-stack, data);
+  unknown roles rank by their own words. Ranking only picks and orders real entries: projects, repos,
+  games, skill groups and bullet points. If nothing matches, the CV keeps your real title.
+- **Summary**: written by a template from the facts. With `LLM_PROVIDER` set to `groq` or `anthropic`,
+  the AI may reword it, but its answer is thrown away unless every number, tool and name is already in
+  the facts, it pairs tools only with the project they belong to, and it has no praise words or degree
+  claims. AI calls are cached for a week per set of facts and count toward the demo budget.
+  `CV_AI_SUMMARY=false` turns it off.
+- `python manage.py refresh_cv` re-reads GitHub and itch.io now; the admin's Live sources page has a
+  "Refresh now" action too.
+
 ## Deploying
 
 One small Ubuntu VPS with nginx, gunicorn and a free HTTPS certificate. Step by step in
@@ -178,7 +206,7 @@ seconds of immunity so the same world does not pull you straight back.
   shown once per browser. The world list tracks how many of the seven worlds you have visited and offers
   the next one.
 - **Quick read**: a plain-page version of the whole portfolio from the launch screen. A link ending in
-  `?read` opens it directly, which is handy for a CV.
+  `?read` opens it directly, which is handy for a CV. Its **CV** tab builds a CV on the spot (see below).
 - Progress (fragments, unlock, golden core, comet, score) is saved in the browser's local storage.
 
 ## How it is built

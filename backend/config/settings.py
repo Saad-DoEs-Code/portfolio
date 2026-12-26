@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "showcase",
     "content",
+    "cv",
 ]
 
 MIDDLEWARE = [
@@ -145,6 +146,11 @@ DEMO_GLOBAL_LIMIT_PER_DAY = int(os.getenv("DEMO_GLOBAL_LIMIT_PER_DAY", "300"))
 TRUST_X_FORWARDED_FOR = env_bool("TRUST_X_FORWARDED_FOR", False)
 
 SCRAPER_TIMEOUT_SECONDS = float(os.getenv("SCRAPER_TIMEOUT_SECONDS", "8"))
+# CV engine (backend/cv): how often GitHub and itch.io are re-read, and whether the AI words the summary.
+CV_REFRESH_HOURS = float(os.getenv("CV_REFRESH_HOURS", "6"))
+CV_SOURCE_TIMEOUT = float(os.getenv("CV_SOURCE_TIMEOUT", "6"))
+CV_AI_SUMMARY = env_bool("CV_AI_SUMMARY", True)
+CV_SITE_URL = os.getenv("CV_SITE_URL", "").strip().rstrip("/")
 SCRAPER_MAX_BYTES = int(os.getenv("SCRAPER_MAX_BYTES", str(2 * 1024 * 1024)))
 
 # Rate limits live in the cache. In production several gunicorn workers must share one count,

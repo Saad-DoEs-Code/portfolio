@@ -10,6 +10,9 @@ import { ProjectsSection } from './sections/ProjectsSection';
 import { SkillsSection } from './sections/SkillsSection';
 import { ExperienceSection } from './sections/ExperienceSection';
 import { ArcadeSection } from './sections/ArcadeSection';
+import { CvView } from './CvView';
+
+const isCvHash = () => window.location.hash.replace(/^#\/?/, '').toLowerCase() === 'cv';
 
 /** Missions need the 3D view, so the plain page leaves Bastion out. */
 const BODIES: Partial<Record<SectionId, () => JSX.Element>> = {
@@ -40,11 +43,15 @@ export function ClassicView({ reason, onPlay }: { reason: string; onPlay?: () =>
   const profile = useContent((s) => s.profile);
   const visible = useVisibleWorlds().filter((w) => BODIES[w.id]);
   const [id, setId] = useState<SectionId>(() => sectionFromHash() ?? 'about');
+  const [cv, setCv] = useState(isCvHash);
   const world = visible.find((w) => w.id === id) ?? visible[0];
 
   useEffect(() => {
     document.body.dataset.classic = '1';
-    const onHash = () => setId(sectionFromHash() ?? 'about');
+    const onHash = () => {
+      setId(sectionFromHash() ?? 'about');
+      setCv(isCvHash());
+    };
     window.addEventListener('hashchange', onHash);
     return () => {
       delete document.body.dataset.classic;
@@ -74,19 +81,30 @@ export function ClassicView({ reason, onPlay }: { reason: string; onPlay?: () =>
               key={w.id}
               role="tab"
               href={`#${w.id}`}
-              aria-selected={w.id === world.id}
-              className={w.id === world.id ? 'active' : ''}
+              aria-selected={!cv && w.id === world.id}
+              className={!cv && w.id === world.id ? 'active' : ''}
             >
               {w.label.split(' & ')[0]}
             </a>
           ))}
+          <a role="tab" href="#cv" aria-selected={cv} className={cv ? 'active' : ''}>
+            CV
+          </a>
         </nav>
       </header>
-      <main className="panel-body classic-body" key={world.id}>
-        <h2>{world.label}</h2>
-        <p className="muted">{world.tagline}</p>
-        <Body />
-      </main>
+      {cv ? (
+        <main className="panel-body classic-body" key="cv">
+          <h2>CV</h2>
+          <p className="muted">Built just now from this site, GitHub, LinkedIn and itch.io, and tailored to the role you type.</p>
+          <CvView />
+        </main>
+      ) : (
+        <main className="panel-body classic-body" key={world.id}>
+          <h2>{world.label}</h2>
+          <p className="muted">{world.tagline}</p>
+          <Body />
+        </main>
+      )}
     </div>
   );
 }

@@ -26,9 +26,13 @@ export function AboutSection() {
             {s.label}
           </a>
         ))}
-        {profile.resumeUrl && (
+        {profile.resumeUrl ? (
           <a className="btn small primary" href={profile.resumeUrl} target="_blank" rel="noreferrer">
             Resume
+          </a>
+        ) : (
+          <a className="btn small primary" href="/?read#cv">
+            CV for any role
           </a>
         )}
       </div>

@@ -156,3 +156,67 @@ export async function submitScore(body: ScoreSubmission): Promise<{ id: number; 
   if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
+
+/** /api/cv/: the CV compiled now from the portfolio, LinkedIn export, GitHub and itch.io, curated for a role. */
+export interface CvEntry {
+  org: string;
+  role: string;
+  period: string;
+  location?: string;
+  summary?: string;
+  note?: string;
+  bullets: string[];
+}
+export interface CvProject {
+  title: string;
+  kind: 'project' | 'game' | 'repo';
+  subtitle: string;
+  year: string;
+  summary: string;
+  bullets: string[];
+  url: string;
+  source: string;
+}
+export interface CvSource {
+  id: string;
+  label: string;
+  ok: boolean;
+  updated: string | null;
+  count: number;
+  note: string;
+}
+export interface CvData {
+  role: { key: string; label: string; custom: boolean; query: string; matched: boolean };
+  suggestions: { key: string; label: string }[];
+  generatedAt: string;
+  summarySource: 'ai' | 'template';
+  sources: CvSource[];
+  header: { name: string; title: string; location: string; email: string; links: { label: string; url: string }[] };
+  headline: string;
+  summary: string;
+  skills: { group: string; items: string[] }[];
+  experience: CvEntry[];
+  projects: CvProject[];
+  moreRepos: { title: string; url: string; summary: string }[];
+  education: CvEntry[];
+  awards: { title: string; org: string; period: string; note: string }[];
+  certifications: { name: string; by: string; when: string; url: string }[];
+  languages: string[];
+}
+
+export async function fetchCv(role: string, signal?: AbortSignal): Promise<CvData> {
+  const res = await fetch(apiUrl(`/api/cv/?role=${encodeURIComponent(role)}`), { signal });
+  if (res.status === 429) throw new Error('Too many CV requests. Try again in a few minutes.');
+  if (!res.ok) throw new Error(`The CV could not be built (${res.status}).`);
+  return (await res.json()) as CvData;
+}
+
+/** The AI-worded summary, if it passes the server's fact check; may take a few seconds. */
+export async function fetchCvSummary(role: string, signal?: AbortSignal): Promise<Pick<CvData, 'summary' | 'summarySource'>> {
+  const res = await fetch(apiUrl(`/api/cv/summary/?role=${encodeURIComponent(role)}`), { signal });
+  if (!res.ok) throw new Error(`summary ${res.status}`);
+  return (await res.json()) as Pick<CvData, 'summary' | 'summarySource'>;
+}
+
+export const cvPdfUrl = (role: string, download = false) =>
+  apiUrl(`/api/cv/pdf/?role=${encodeURIComponent(role)}${download ? '&download=1' : ''}`);

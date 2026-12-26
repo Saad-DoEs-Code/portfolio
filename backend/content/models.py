@@ -27,6 +27,7 @@ class SiteProfile(models.Model):
     # Identity
     name = models.CharField(max_length=80, default="Saad")
     handle = models.CharField(max_length=80, blank=True)
+    full_name = models.CharField(max_length=120, blank=True, help_text="Your full name, for the top of the generated CV.")
     title = models.CharField(max_length=160, help_text="Shown under your name everywhere.")
     tagline = models.CharField(max_length=200, help_text="One line. Big on the main menu.")
     bio = models.TextField(help_text="Separate paragraphs with a blank line.")

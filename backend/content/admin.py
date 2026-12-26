@@ -29,7 +29,7 @@ class SiteProfileAdmin(admin.ModelAdmin):
 
     inlines = [SocialLinkInline]
     fieldsets = (
-        ("You", {"fields": ("name", "handle", "title", "tagline", "bio", "location", "email", "avatar")}),
+        ("You", {"fields": ("name", "full_name", "handle", "title", "tagline", "bio", "location", "email", "avatar")}),
         ("Résumé", {"fields": ("resume_file", "resume_url")}),
         ("About page", {"fields": ("about_links_heading", "about_extra_heading", "off_duty")}),
         ("Main menu and link previews", {"fields": ("menu_label", "menu_intro", "meta_description")}),
