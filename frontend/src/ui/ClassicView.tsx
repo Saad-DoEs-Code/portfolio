@@ -36,7 +36,7 @@ export function canUseWebGL(): boolean {
  * The whole portfolio without the 3D solar system, for browsers where WebGL is off or broken
  * (locked-down work machines, old phones, some remote desktops). Same content, plain page.
  */
-export function ClassicView({ reason }: { reason: string }) {
+export function ClassicView({ reason, onPlay }: { reason: string; onPlay?: () => void }) {
   const profile = useContent((s) => s.profile);
   const visible = useVisibleWorlds().filter((w) => BODIES[w.id]);
   const [id, setId] = useState<SectionId>(() => sectionFromHash() ?? 'about');
@@ -60,7 +60,14 @@ export function ClassicView({ reason }: { reason: string }) {
           <span className="name">{profile.name}</span>
           <span className="role">{profile.title}</span>
         </div>
-        <p className="classic-note">{reason}</p>
+        <p className="classic-note">
+          {reason}
+          {onPlay && (
+            <button type="button" className="btn primary classic-play" onClick={onPlay}>
+              Play the 3D version
+            </button>
+          )}
+        </p>
         <nav className="tabs" role="tablist">
           {visible.map((w) => (
             <a

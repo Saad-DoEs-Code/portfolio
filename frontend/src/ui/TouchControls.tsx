@@ -6,6 +6,7 @@ const RADIUS = 46;
 /** Ignore tiny thumb movements around the centre. */
 const DEAD_ZONE = 0.14;
 const HINT_KEY = 'orbital-portfolio-touch-hint-v1';
+const GUIDE_KEY = 'orbital-guide-done-v1';
 
 /** Response curve: gentle near the centre for fine control, full power at the edge. */
 const curve = (v: number) => {
@@ -103,7 +104,9 @@ function HoldButton({ className, label, onChange }: { className?: string; label:
 export function TouchControls({ canWarp, showHint = true }: { canWarp: boolean; showHint?: boolean }) {
   const [hint, setHint] = useState(() => {
     try {
-      return !localStorage.getItem(HINT_KEY);
+      // The guided first flight teaches the stick now, so this older tip only shows once the guide
+      // is out of the way and was never dismissed (the guide dismisses it when it finishes).
+      return !localStorage.getItem(HINT_KEY) && !!localStorage.getItem(GUIDE_KEY);
     } catch {
       return true;
     }

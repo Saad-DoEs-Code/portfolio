@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { initialSection } from '@/hooks/useHistorySync';
 import { audio } from '@/audio/AudioEngine';
 import { autoLaunch } from '@/debug';
+import { useViewMode } from '@/store/viewMode';
 
 export function LaunchScreen() {
   const profile = useContent((s) => s.profile);
@@ -27,6 +28,12 @@ export function LaunchScreen() {
     s.setPhase('flying');
     // First flight is on autopilot to the home world so the site explains itself.
     setTimeout(() => useAppStore.getState().setTarget(initialSection()), 350);
+  };
+
+  // The same content as a normal page, for visitors short on time (or without a GPU to spare).
+  const quickRead = () => {
+    useAppStore.setState({ phase: 'loading', target: null });
+    useViewMode.getState().setQuickRead(true);
   };
 
   useEffect(() => {
@@ -55,10 +62,22 @@ export function LaunchScreen() {
         {profile.name}
         <span>{profile.tagline}</span>
       </h1>
-      <p className="menu-sub">
-        {site.menuIntro}{' '}
-        {isTouch ? 'Tap one to fly there, drag to look around.' : 'Click one to fly there, or take the stick yourself.'}
+      <p className="menu-pitch">
+        <b>This portfolio is a game.</b> Fly a small ship through a solar system where every planet is a
+        section of my work. About two minutes to see it all, and a short guide shows you how.
+        {isTouch ? ' Prefer reading?' : ' In a hurry?'} <b className="soft">Quick read</b> opens it as a plain page.
       </p>
+      <ul className="menu-features" aria-label="What you can do">
+        <li>
+          <span aria-hidden="true">◎</span>Fly to a planet to open a section
+        </li>
+        <li>
+          <span aria-hidden="true">✦</span>Play missions, a ring race and mini-games
+        </li>
+        <li>
+          <span aria-hidden="true">◇</span>Meet other visitors flying right now
+        </li>
+      </ul>
 
       {showControls && (
         <div className="menu-help">
@@ -78,8 +97,14 @@ export function LaunchScreen() {
       <ul className="menu-list">
         <li>
           <button onClick={launch} disabled={!ready} autoFocus>
-            {ready ? 'Launch' : 'Preparing'}
+            {ready ? 'Play' : 'Preparing'}
             {ready && !isTouch && <span className="v">enter</span>}
+          </button>
+        </li>
+        <li>
+          <button className="secondary" onClick={quickRead}>
+            Quick read
+            <span className="v">plain page</span>
           </button>
         </li>
         <li>

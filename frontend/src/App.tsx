@@ -16,6 +16,7 @@ import { useLayoutModeSync } from '@/store/useLayoutMode';
 import { useAppStore } from '@/store/useAppStore';
 import { watchBadges } from '@/store/progress';
 import { useLiveConnection } from '@/ui/LiveUI';
+import { useViewMode } from '@/store/viewMode';
 
 /** If the 3D view fails to start (lost or refused GPU context), fall back instead of a blank page. */
 class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -34,6 +35,7 @@ class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode 
 
 const NO_WEBGL = 'Your browser has 3D graphics (WebGL) turned off, so here is the plain version of the site.';
 const FAILED = 'The 3D view could not start on this device, so here is the plain version of the site.';
+const QUICK = 'Quick read: the same portfolio as a plain page.';
 
 export default function App() {
   const [classic, setClassic] = useState<string | null>(() => (canUseWebGL() ? null : NO_WEBGL));
@@ -41,7 +43,9 @@ export default function App() {
   useEffect(() => {
     void useContent.getState().load();
   }, []);
+  const quickRead = useViewMode((s) => s.quickRead);
   if (classic) return <ClassicApp reason={classic} />;
+  if (quickRead) return <ClassicApp reason={QUICK} onPlay={() => useViewMode.getState().setQuickRead(false)} />;
   return <SpaceApp onFail={() => setClassic(FAILED)} />;
 }
 
@@ -71,10 +75,10 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
   );
 }
 
-function ClassicApp({ reason }: { reason: string }) {
+function ClassicApp({ reason, onPlay }: { reason: string; onPlay?: () => void }) {
   return (
     <main>
-      <ClassicView reason={reason} />
+      <ClassicView reason={reason} onPlay={onPlay} />
       <GamePlayer />
     </main>
   );

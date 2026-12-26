@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Guide } from './Guide';
 import { finePointer, useMouseFlight } from '@/store/mouseFlight';
 import { controlsHelp, type SectionId } from '@/data/portfolio';
 import { useContent } from '@/store/useContent';
@@ -55,6 +56,7 @@ export function HUD() {
   const duelFoe = useLive((s) => s.duel?.foe.name);
   const showPilots = useLive((s) => s.showPanel);
   const visible = useVisibleWorlds();
+  const visited = useAppStore((s) => s.visited);
   const { setTarget, setHovered, toggleMuted, setQuality, setShowHelp, setShowLog, setPhotoMode } = useAppStore();
   const mouseOn = useMouseFlight((s) => s.enabled);
   const toggleMouse = useMouseFlight((s) => s.toggle);
@@ -97,6 +99,11 @@ export function HUD() {
           : isTouch
           ? 'Manual flight. Use the stick, or tap a world'
           : 'Manual flight. Press H for controls';
+
+  // Survey: which worlds this visitor has docked at, and a nudge toward the next one in list order.
+  const survey = visible.filter((w) => !w.hidden);
+  const seenCount = survey.filter((w) => visited.includes(w.id)).length;
+  const next = survey.find((w) => !visited.includes(w.id) && w.id !== docked);
 
   const go = (id: SectionId) => {
     if (docked === id) {
@@ -194,17 +201,44 @@ export function HUD() {
 
       {!dueling && (
       <nav className="nav" aria-label="Destinations">
+        <div className="survey">
+          {seenCount === survey.length ? (
+            <span>All {survey.length} worlds visited ✓</span>
+          ) : (
+            <>
+              <span>
+                Visited <b>{seenCount}/{survey.length}</b>
+              </span>
+              {next && !isTouch && (
+                <button type="button" className="survey-next" onClick={() => go(next.id)} title={`Fly to ${next.name}`}>
+                  Next: {next.label.split(' & ')[0]} ›
+                </button>
+              )}
+            </>
+          )}
+        </div>
         {visible.map((w) => (
           <button
             key={w.id}
-            className={`${target === w.id ? 'active' : ''} ${docked === w.id ? 'docked' : ''} ${hovered === w.id ? 'hovered' : ''} ${w.hidden ? 'secret' : ''}`}
+            aria-label={`${w.label}${visited.includes(w.id) ? ', visited' : ''}`}
+            className={`${target === w.id ? 'active' : ''} ${docked === w.id ? 'docked' : ''} ${hovered === w.id ? 'hovered' : ''} ${w.hidden ? 'secret' : ''} ${visited.includes(w.id) ? 'seen' : ''} ${next?.id === w.id && !target ? 'next' : ''}`}
             style={{ ['--swatch' as string]: w.colors.atmosphere }}
             onClick={() => go(w.id)}
             onMouseEnter={() => setHovered(w.id)}
             onMouseLeave={() => setHovered(null)}
           >
             <b>{w.label}</b>
-            <span>{docked === w.id ? (phase === 'orbiting' ? 'in orbit' : 'docked') : target === w.id ? 'en route' : w.name}</span>
+            <span>
+              {docked === w.id
+                ? phase === 'orbiting'
+                  ? 'in orbit'
+                  : 'docked'
+                : target === w.id
+                  ? 'en route'
+                  : next?.id === w.id
+                    ? `${w.name} · next`
+                    : w.name}
+            </span>
           </button>
         ))}
       </nav>
@@ -216,6 +250,7 @@ export function HUD() {
       </div>
 
       <div className="status-line">{status}</div>
+      <Guide />
       {toastEl}
 
       {isTouch && phase !== 'docked' && !showLog && <TouchControls canWarp={!!snap.aimedWorld && !snap.warping} />}
