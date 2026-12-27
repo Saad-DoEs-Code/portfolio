@@ -68,6 +68,8 @@ export const comet = {
 
 export interface Profile {
   name: string;
+  /** Heads the generated CV and the /about/ page. */
+  fullName?: string;
   handle: string;
   title: string;
   tagline: string;
@@ -181,6 +183,7 @@ export const siteText: SiteText = {
 
 export const profile: Profile = {
   name: 'Saad ur Rehman',
+  fullName: 'Muhammad Saad ur Rehman',
   handle: '@saad.does.code',
   title: 'Python automation engineer and software developer',
   tagline: 'I build systems that run on their own.',

@@ -12,6 +12,7 @@ from .models import ExperienceItem, Project, SideProject, SiteProfile, SkillGrou
 SAMPLE = {
     "profile": {
         "name": "Saad",
+        "fullName": "Saad Example",
         "handle": "@saad",
         "title": "Engineer",
         "tagline": "Builds worlds.",
@@ -26,6 +27,8 @@ SAMPLE = {
     "worlds": [
         {"id": "about", "name": "Terra Nova", "label": "About", "tagline": "Hi",
          "colors": {"a": "#1b4fa8", "b": "#2ea86b", "c": "#e9f5ff", "atmosphere": "#5ec8ff"}},
+        {"id": "bastion", "name": "Bastion", "label": "Missions",
+         "colors": {"a": "#1a1216", "b": "#8f2d2d", "c": "#ffb347", "atmosphere": "#ff5d5d"}},
     ],
     "projects": [
         {"id": "rush", "title": "Rush", "engine": "Unity", "role": "Solo", "year": "2025", "summary": "Shooter.",
@@ -70,6 +73,11 @@ class ContentApiTests(TestCase):
         self.assertEqual(data["skills"], [{"group": "Engines", "items": [{"name": "Unity", "note": "Daily"}]}])
         self.assertEqual(data["experience"][0]["bullets"], ["One", "Two"])
         self.assertEqual(data["sideProjects"][0]["status"], "jam")
+
+    def test_import_sets_the_cv_name_and_skips_worlds_the_admin_does_not_manage(self):
+        import_sample()
+        self.assertEqual(SiteProfile.load().full_name, "Saad Example")
+        self.assertEqual(list(World.objects.values_list("section", flat=True)), ["about"])
 
     def test_edits_show_up_and_unpublished_items_are_hidden(self):
         import_sample()

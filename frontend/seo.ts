@@ -11,7 +11,7 @@ import { experience, profile, projects, sideProjects, skills } from './src/data/
 
 export const SITE = 'https://saadurrehman.tech';
 const PERSON_ID = `${SITE}/#person`;
-const FULL_NAME = 'Muhammad Saad ur Rehman';
+const FULL_NAME = profile.fullName ?? profile.name;
 const JOB = 'Python Automation Engineer';
 const ABOUT_TITLE = `About ${profile.name} | ${JOB} in Multan, Pakistan`;
 const ABOUT_DESCRIPTION =

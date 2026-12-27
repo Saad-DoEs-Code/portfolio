@@ -77,10 +77,12 @@ fresh database (for example on a new server):
 ```bash
 cd frontend
 npx esbuild src/data/portfolio.ts --bundle --format=cjs --platform=node --outfile=portfolio.cjs
-node -e "const d=require('./portfolio.cjs');require('fs').writeFileSync('content.json',JSON.stringify({profile:d.profile,siteText:d.siteText,worlds:d.worlds,projects:d.projects,skills:d.skills,experience:d.experience,sideProjects:d.sideProjects,comet:d.comet,fragmentsToUnlock:d.FRAGMENTS_TO_UNLOCK}))"
+node export-content.cjs
 cd ../backend
 .venv\Scripts\python manage.py import_content ../frontend/content.json
 ```
+
+On the server, `sudo bash deploy/load-content.sh` does all of this, with a backup first.
 
 `import_content` only fills empty sections, so it never overwrites admin edits unless you pass `--replace`.
 

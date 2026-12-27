@@ -59,6 +59,7 @@ class Command(BaseCommand):
         p, s = data["profile"], data.get("siteText", {})
         profile = SiteProfile(
             name=p["name"],
+            full_name=p.get("fullName", ""),
             handle=p.get("handle", ""),
             title=p["title"],
             tagline=p["tagline"],
@@ -94,6 +95,8 @@ class Command(BaseCommand):
             return
         World.objects.all().delete()
         for w in data["worlds"]:
+            if w["id"] not in World.Section.values:
+                continue  # e.g. Bastion: its wording lives in code, not in the admin
             c = w["colors"]
             World.objects.create(
                 section=w["id"], name=w["name"], label=w["label"], tagline=w.get("tagline", ""),
