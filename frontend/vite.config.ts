@@ -9,7 +9,7 @@ const backend = process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8000';
 const live = process.env.VITE_LIVE_URL ?? 'http://127.0.0.1:8765';
 
 // Umami website id, from deploy/UMAMI.md (public: it is in the page source). Empty = no analytics on the site.
-const umamiId = process.env.UMAMI_WEBSITE_ID ?? '';
+const umamiId = process.env.UMAMI_WEBSITE_ID ?? '62ee2bac-9503-4120-aabf-4a80b02ff28e';
 
 export default defineConfig({
   plugins: [react(), seo(umamiId)],
