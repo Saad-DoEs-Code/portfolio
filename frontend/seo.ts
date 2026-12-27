@@ -194,15 +194,24 @@ Allow: /
 Sitemap: ${SITE}/sitemap.xml
 `;
 
-export function seo(): Plugin {
+/**
+ * Self-hosted Umami (deploy/UMAMI.md). The host name must match the Content-Security-Policy in deploy/nginx/portfolio_maps.conf.
+ * async, so a slow or blocked analytics server never holds the site up.
+ */
+const umamiTags = (id: string) =>
+  `<script defer src="/analytics.js"></script>
+    <script async src="https://stats.${new URL(SITE).hostname}/insights.js" data-website-id="${esc(id)}" data-domains="${new URL(SITE).hostname}" data-exclude-hash="true" data-do-not-track="true" data-before-send="portfolioBeforeSend"></script>`;
+
+export function seo(umamiId = ''): Plugin {
+  const withAnalytics = (html: string) => (umamiId ? html.replace('</head>', () => `  ${umamiTags(umamiId)}\n  </head>`) : html);
   const files: Record<string, { type: string; body: () => string }> = {
-    'about/index.html': { type: 'text/html', body: aboutPage },
+    'about/index.html': { type: 'text/html', body: () => withAnalytics(aboutPage()) },
     'sitemap.xml': { type: 'application/xml', body: () => sitemap },
     'robots.txt': { type: 'text/plain', body: () => robots },
   };
   return {
     name: 'portfolio-seo',
-    transformIndexHtml: (html) => html.replace('<!-- seo:json-ld -->', () => jsonLd(website, person)),
+    transformIndexHtml: (html) => withAnalytics(html.replace('<!-- seo:json-ld -->', () => jsonLd(website, person))),
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = (req.originalUrl ?? '').split('?')[0].slice(1).replace(/^about\/?$/, 'about/index.html');

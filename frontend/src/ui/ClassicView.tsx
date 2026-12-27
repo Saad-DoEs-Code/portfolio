@@ -11,6 +11,7 @@ import { SkillsSection } from './sections/SkillsSection';
 import { ExperienceSection } from './sections/ExperienceSection';
 import { ArcadeSection } from './sections/ArcadeSection';
 import { CvView } from './CvView';
+import { track } from '@/analytics';
 
 const isCvHash = () => window.location.hash.replace(/^#\/?/, '').toLowerCase() === 'cv';
 
@@ -58,6 +59,9 @@ export function ClassicView({ reason, onPlay }: { reason: string; onPlay?: () =>
       window.removeEventListener('hashchange', onHash);
     };
   }, []);
+
+  const shown = cv ? 'cv' : world.id;
+  useEffect(() => track('view-section', { section: shown, mode: 'plain' }), [shown]);
 
   const Body = BODIES[world.id] ?? AboutSection;
   return (

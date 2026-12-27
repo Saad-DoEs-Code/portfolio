@@ -4,6 +4,7 @@ import { postStream } from '@/api/client';
 import { useShowcase } from '@/store/useShowcase';
 import { useAppStore } from '@/store/useAppStore';
 import { audio } from '@/audio/AudioEngine';
+import { track } from '@/analytics';
 import { Markdown } from './Markdown';
 
 export function LabSection() {
@@ -81,6 +82,7 @@ function ChatDemo({ demo, disabled }: { demo: Demo; disabled: boolean }) {
   const send = async (text: string) => {
     const q = text.trim();
     if (!q || busy || disabled) return;
+    track('run-demo', { demo: demo.id });
     setError(null);
     setNotice(null);
     setInput('');
@@ -191,6 +193,7 @@ function ScraperDemo({ demo, disabled }: { demo: Demo; disabled: boolean }) {
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim() || busy || disabled) return;
+    track('run-demo', { demo: demo.id });
     setBusy(true);
     setPage(null);
     setSummary('');

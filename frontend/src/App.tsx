@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { watchBadges } from '@/store/progress';
 import { useLiveConnection } from '@/ui/LiveUI';
 import { useViewMode } from '@/store/viewMode';
+import { watchAnalytics } from '@/analytics';
 
 /** If the 3D view fails to start (lost or refused GPU context), fall back instead of a blank page. */
 class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -43,6 +44,7 @@ export default function App() {
   useEffect(() => {
     void useContent.getState().load();
   }, []);
+  useEffect(() => watchAnalytics(), []);
   const quickRead = useViewMode((s) => s.quickRead);
   if (classic) return <ClassicApp reason={classic} />;
   if (quickRead) return <ClassicApp reason={QUICK} onPlay={() => useViewMode.getState().setQuickRead(false)} />;

@@ -8,8 +8,11 @@ import { fileURLToPath, URL } from 'node:url';
 const backend = process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8000';
 const live = process.env.VITE_LIVE_URL ?? 'http://127.0.0.1:8765';
 
+// Umami website id, from deploy/UMAMI.md (public: it is in the page source). Empty = no analytics on the site.
+const umamiId = process.env.UMAMI_WEBSITE_ID ?? '';
+
 export default defineConfig({
-  plugins: [react(), seo()],
+  plugins: [react(), seo(umamiId)],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

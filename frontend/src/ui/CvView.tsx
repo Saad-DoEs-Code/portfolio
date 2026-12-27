@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cvPdfUrl, fetchCv, fetchCvSummary, type CvData, type CvSource } from '@/api/client';
+import { track } from '@/analytics';
 
 const ROLE_MAX = 60;
 
@@ -66,6 +67,8 @@ export function CvView() {
     fetchCv(role, ctl.signal)
       .then((d) => {
         setCv(d);
+        // Only which known role matched, never the words someone typed.
+        track('view-cv', { role: d.role.custom ? 'custom' : d.role.key });
         // The CV shows at once; the AI wording of the summary follows if it passes the fact check.
         if (d.summarySource === 'template') {
           fetchCvSummary(role, ctl.signal)
