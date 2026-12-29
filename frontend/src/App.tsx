@@ -1,5 +1,4 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
-import { Scene } from '@/scene/Scene';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { LaunchScreen } from '@/ui/LaunchScreen';
 import { HUD } from '@/ui/HUD';
 import { SectionPanel } from '@/ui/SectionPanel';
@@ -18,6 +17,9 @@ import { watchBadges } from '@/store/progress';
 import { useLiveConnection } from '@/ui/LiveUI';
 import { useViewMode } from '@/store/viewMode';
 import { watchAnalytics } from '@/analytics';
+
+// Loaded after the menu, so the text shows without waiting for the 3D engine.
+const Scene = lazy(() => import('@/scene/Scene').then((m) => ({ default: m.Scene })));
 
 /** If the 3D view fails to start (lost or refused GPU context), fall back instead of a blank page. */
 class SceneBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -62,10 +64,16 @@ function SpaceApp({ onFail }: { onFail: () => void }) {
   useEffect(() => {
     document.body.dataset.photo = photoMode ? 'on' : 'off';
   }, [photoMode]);
+  // Let the browser paint the menu before the heavy 3D start-up.
+  const [painted, setPainted] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setPainted(true), 60);
+    return () => clearTimeout(id);
+  }, []);
   return (
     <main>
       <SceneBoundary onFail={onFail}>
-        <Scene />
+        <Suspense fallback={null}>{painted && <Scene />}</Suspense>
       </SceneBoundary>
       <HUD />
       <SectionPanel />

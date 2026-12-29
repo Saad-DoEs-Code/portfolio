@@ -1,3 +1,13 @@
+/* Fonts are served from this site (public/assets/fonts), so nothing waits on Google. */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-display: swap; src: url('/assets/fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url('/assets/fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('/assets/fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 500; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 600; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('/assets/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('/assets/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2'); }
+
 :root {
   --bg: #0b0914;
   --paper: #14111d;
@@ -172,6 +182,8 @@ h1, h2, h3, h4 {
 .menu-list button[disabled] { color: var(--ink-3); cursor: default; transform: none; border-left-color: transparent; }
 .menu-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.1em; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; }
 .menu-foot a { color: var(--ink-2); }
+/* The status text changes length; on its own line it cannot re-wrap the links and shift the menu. */
+@media (max-width: 600px) { .menu-foot [role='status'], .menu-foot .shell-loading { flex-basis: 100%; } }
 .menu-help { max-width: 380px; margin: 0 0 1.25rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
 .menu-help table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .menu-help td { padding: 0.2rem 0; color: var(--ink-2); }

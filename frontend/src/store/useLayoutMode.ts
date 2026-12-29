@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { create } from 'zustand';
 import { useAppStore } from './useAppStore';
 
@@ -32,7 +32,8 @@ export const useLayoutMode = create<LayoutMode>(() => compute(useAppStore.getSta
 
 /** Keep the layout mode and the body attributes current as the window resizes or rotates. */
 export function useLayoutModeSync() {
-  useEffect(() => {
+  // Before paint: touch sizes applied afterwards made the menu jump.
+  useLayoutEffect(() => {
     const apply = () => {
       const m = compute(useAppStore.getState().isTouch);
       const cur = useLayoutMode.getState();

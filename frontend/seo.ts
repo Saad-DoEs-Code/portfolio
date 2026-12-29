@@ -13,9 +13,10 @@ export const SITE = 'https://saadurrehman.tech';
 const PERSON_ID = `${SITE}/#person`;
 const FULL_NAME = profile.fullName ?? profile.name;
 const JOB = 'Python Automation Engineer';
-const ABOUT_TITLE = `About ${profile.name} | ${JOB} in Multan, Pakistan`;
+// The home page targets the short name, /about/ the full one. (Google drops a leading "About <site name> |".)
+const ABOUT_TITLE = `${FULL_NAME}, ${JOB} in Multan, Pakistan`;
 const ABOUT_DESCRIPTION =
-  `${profile.name} (${FULL_NAME}) is a Python automation engineer and software developer from Multan, Pakistan. ` +
+  `${FULL_NAME} (Saad) is a Python automation engineer and software developer from Multan, Pakistan. ` +
   'Projects, skills, experience and contact.';
 
 const esc = (s: string) =>
@@ -56,14 +57,15 @@ const website = {
   publisher: { '@id': PERSON_ID },
 };
 
-const profilePage = {
+const profilePage = (updated: string) => ({
   '@type': 'ProfilePage',
   '@id': `${SITE}/about/`,
   url: `${SITE}/about/`,
   name: ABOUT_TITLE,
   isPartOf: { '@id': website['@id'] },
   mainEntity: { '@id': PERSON_ID },
-};
+  ...(updated && { dateModified: updated }),
+});
 
 const jsonLd = (...graph: object[]) =>
   `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`;
@@ -72,7 +74,7 @@ const list = (items: string[]) => (items.length ? `<ul>${items.map((i) => `<li>$
 const links = (items: { label: string; url: string }[] = [], title: string) =>
   items.map((l) => `<p><a href="${esc(l.url)}">${esc(title)}: ${esc(l.label)}</a></p>`).join('');
 
-function aboutPage(): string {
+function aboutPage(updated: string): string {
   const project = (p: (typeof projects)[number]) => `
       <article>
         <h3>${esc(p.title)}</h3>
@@ -109,10 +111,13 @@ function aboutPage(): string {
     <meta property="og:description" content="${esc(ABOUT_DESCRIPTION)}" />
     <meta property="og:image" content="${SITE}/og-image.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/assets/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url('/assets/fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Sans'; font-weight: 600; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('/assets/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
       * { box-sizing: border-box; }
       body { margin: 0; background: #0b0914; color: #ebe5d8; font: 16px/1.6 'IBM Plex Sans', system-ui, sans-serif; }
       main { max-width: 760px; margin: 0 auto; padding: clamp(1.5rem, 6vw, 4rem) 1.25rem; }
@@ -128,19 +133,19 @@ function aboutPage(): string {
       dd { margin: 0; color: #a9a2b3; }
       li { margin: 0.25rem 0; }
     </style>
-    ${jsonLd(profilePage, person, website)}
+    ${jsonLd(profilePage(updated), person, website)}
   </head>
   <body>
     <main>
       <header>
-        <h1>${esc(profile.name)}</h1>
+        <h1>${esc(FULL_NAME)}</h1>
         <p class="lead">${esc(profile.title)}. ${esc(profile.location)}.</p>
         <nav aria-label="Profiles">
           <a href="/">3D portfolio</a>
           ${webProfiles.map((s) => `<a rel="me" href="${esc(s.url)}">${esc(s.label)}</a>`).join('\n          ')}
           <a href="mailto:${esc(profile.email)}">Email</a>
         </nav>
-        <p>My full name is ${esc(FULL_NAME)}; most people call me Saad.</p>
+        <p>I also go by ${esc(profile.name)}, or just Saad.</p>
         ${profile.bio.map((p) => `<p>${esc(p)}</p>`).join('\n        ')}
       </header>
 
@@ -181,12 +186,15 @@ function aboutPage(): string {
 `;
 }
 
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+const sitemap = (updated: string) => {
+  const lastmod = updated && `<lastmod>${updated}</lastmod>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${SITE}/</loc></url>
-  <url><loc>${SITE}/about/</loc></url>
+  <url><loc>${SITE}/</loc>${lastmod}</url>
+  <url><loc>${SITE}/about/</loc>${lastmod}</url>
 </urlset>
 `;
+};
 
 const robots = `User-agent: *
 Allow: /
@@ -202,11 +210,12 @@ const umamiTags = (id: string) =>
   `<script defer src="/analytics.js"></script>
     <script async src="https://stats.${new URL(SITE).hostname}/insights.js" data-website-id="${esc(id)}" data-domains="${new URL(SITE).hostname}" data-exclude-hash="true" data-do-not-track="true" data-before-send="portfolioBeforeSend"></script>`;
 
-export function seo(umamiId = ''): Plugin {
+/** `updated`: ISO date of the last content change, or '' when unknown. */
+export function seo(umamiId = '', updated = ''): Plugin {
   const withAnalytics = (html: string) => (umamiId ? html.replace('</head>', () => `  ${umamiTags(umamiId)}\n  </head>`) : html);
   const files: Record<string, { type: string; body: () => string }> = {
-    'about/index.html': { type: 'text/html', body: () => withAnalytics(aboutPage()) },
-    'sitemap.xml': { type: 'application/xml', body: () => sitemap },
+    'about/index.html': { type: 'text/html', body: () => withAnalytics(aboutPage(updated)) },
+    'sitemap.xml': { type: 'application/xml', body: () => sitemap(updated) },
     'robots.txt': { type: 'text/plain', body: () => robots },
   };
   return {
